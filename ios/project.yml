@@ -67,6 +67,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: pk.almassdm.shop.tests
         CODE_SIGN_STYLE: Automatic
+        # The app's product is AlmasSDM.app, not <target name>.app as XcodeGen assumes.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/AlmasSDM.app/AlmasSDM
+        BUNDLE_LOADER: $(TEST_HOST)
 schemes:
   Shop:
     build:
