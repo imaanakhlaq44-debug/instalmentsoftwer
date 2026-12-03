@@ -70,6 +70,8 @@ jobs:
           xcodegen generate
       # Automatic signing through the API key: Xcode creates or reuses the
       # distribution certificate and App Store profile itself (cloud signing).
+      # "Apple Distribution": the team has no registered iPhones, so the
+      # default development profile cannot be made; the App Store one can.
       - name: Archive
         working-directory: ios
         env:
@@ -84,6 +86,7 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -60
       - name: Export and upload to App Store Connect
         working-directory: ios
