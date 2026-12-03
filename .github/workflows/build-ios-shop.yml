@@ -24,13 +24,17 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Generate the Xcode project
         working-directory: ios
         run: |
+          # App Store Connect only accepts builds from the iOS 26 SDK (Xcode 26) or later.
+          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          test -n "$xcode" || { echo "::error::No Xcode 26+ on this runner"; exit 1; }
+          sudo xcode-select -s "$xcode" && xcodebuild -version
           brew install xcodegen
           xcodegen generate
       - name: Build and run the unit tests on a simulator
@@ -45,7 +49,7 @@ jobs:
   upload:
     if: github.event_name == 'workflow_dispatch' && inputs.upload
     needs: test
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -66,10 +70,17 @@ jobs:
       - name: Generate the Xcode project
         working-directory: ios
         run: |
+          # App Store Connect only accepts builds from the iOS 26 SDK (Xcode 26) or later.
+          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          test -n "$xcode" || { echo "::error::No Xcode 26+ on this runner"; exit 1; }
+          sudo xcode-select -s "$xcode" && xcodebuild -version
           brew install xcodegen
           xcodegen generate
       # Automatic signing through the API key: Xcode creates or reuses the
       # distribution certificate and App Store profile itself (cloud signing).
+      # The archive itself is unsigned: the team has no registered iPhones,
+      # so Apple will not make the development profile automatic signing
+      # wants at archive time. The export step signs for the App Store.
       - name: Archive
         working-directory: ios
         env:
@@ -84,6 +95,7 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -60
       - name: Export and upload to App Store Connect
         working-directory: ios
