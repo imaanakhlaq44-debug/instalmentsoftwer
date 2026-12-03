@@ -461,8 +461,8 @@ extension WebViewController: WKUIDelegate {
     @available(iOS 15.0, *)
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         // Only the shop's own page, in the main frame, and only the camera (IMEI / CNIC scanning).
-        let internal = NavigationPolicy.isInternal(origin.url)
-        decisionHandler(internal && frame.isMainFrame && type == .camera && NavigationPolicy.isInternal(webView.url) ? .prompt : .deny)
+        let fromShop = NavigationPolicy.isInternal(origin.url)
+        decisionHandler(fromShop && frame.isMainFrame && type == .camera && NavigationPolicy.isInternal(webView.url) ? .prompt : .deny)
     }
 }
 
