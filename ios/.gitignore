@@ -1,0 +1,4 @@
+Shop/Info.plist
+*.xcodeproj/
+build/
+DerivedData/
