@@ -67,3 +67,24 @@ it('leaves an automated lock in place when another installment still needs full 
  const {plan,row,graceDate}=await installment();const others=(await repo.installments.findByPlan(plan.id)).filter(i=>i.id!==row.id);const last=others.sort((a,b)=>b.installmentNumber-a.installmentNumber)[0];await repo.installments.update(last.id,{status:'OVERDUE'});await repo.devices.update(plan.deviceId,{status:'LOCKED',lockReason:'Automated enforcement: the final installment is overdue.'});
  const res=await as(ACCOUNTS.dealerAdmin).post('/api/installments/'+row.id+'/extend-grace').send({graceDate,reason:'Customer requests extra days'});expect(res.status).toBe(200);expect(res.body.unlockQueued).toBe(false);expect((await repo.devices.findById(plan.deviceId))?.status).toBe('LOCKED');
 });
+
+describe('phones awaiting setup in pending work', () => {
+  it('lists them with only the last 4 IMEI digits, and drops one once its registration is closed', async () => {
+    const device = (await prisma.device.findFirst({ where: { dealerId: 'dealer-1', noLock: false } }))!;
+    await prisma.device.update({ where: { id: device.id }, data: { status: 'PENDING' } });
+
+    const listed = async () =>
+      ((await as(ACCOUNTS.dealerAdmin).get('/api/sale-drafts').expect(200)).body.devices as any[]).find((d) => d.id === device.id);
+
+    const row = await listed();
+    expect(row.maskedImei).toBe(`${'*'.repeat(device.imei.length - 4)}${device.imei.slice(-4)}`);
+    expect(row.imei).toBeUndefined();
+
+    await as(ACCOUNTS.dealerAdmin)
+      .post(`/api/devices/${device.id}/close-registration`)
+      .send({ reason: 'Sale cancelled', confirmImeiLast4: device.imei.slice(-4) })
+      .expect(200);
+
+    expect(await listed()).toBeUndefined();
+  });
+});
