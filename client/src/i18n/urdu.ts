@@ -833,9 +833,39 @@ export const URDU: Record<string, string> = {
   'Automated Remote Device Locking': 'خودکار لاک',
   'When enabled, devices with unpaid installments exceeding grace period are automatically restricted.':
     'آن ہو تو مہلت کے دن گزرنے پر جن کی قسط ادا نہیں، وہ فون خود لاک ہو جائیں گے۔',
-  'Staged Restrictions (calls → apps → lock)': 'درجہ بہ درجہ پابندی (کالز ← ایپس ← لاک)',
-  '1 installment late: outgoing calls and SMS blocked. 2 late: WhatsApp, Facebook, TikTok, YouTube and similar apps paused too. 3 late (or the last installment): full lock. Incoming and emergency calls always work. Off: the first late installment locks the phone. Applies to agreements signed while it is on.':
-    '1 قسط لیٹ: باہر جانے والی کالز اور SMS بند۔ 2 لیٹ: WhatsApp، Facebook، TikTok، YouTube جیسی ایپس بھی بند۔ 3 لیٹ (یا آخری قسط): پورا لاک۔ آنے والی اور ایمرجنسی کالز ہمیشہ چلتی ہیں۔ آف ہو تو پہلی لیٹ قسط پر ہی فون لاک۔ صرف ان معاہدوں پر لاگو جو اس کے آن ہوتے ہوئے دستخط ہوئے۔',
+  'Late installment: what turns off after how many days': 'قسط لیٹ ہونے پر کتنے دن بعد کیا بند ہو',
+  'Counted from the due date of the oldest unpaid installment. The customer gets a message the day before each step, and paying lifts every step straight away. If half the late installment is paid, the phone stays one step behind. Incoming and emergency calls always work. Switched off, the first late installment locks the whole phone. Applies to agreements signed while it is on.':
+    'دن سب سے پرانی غیر ادا شدہ قسط کی تاریخ سے گنے جاتے ہیں۔ ہر قدم سے ایک دن پہلے گاہک کو پیغام جاتا ہے، اور ادائیگی کرتے ہی ہر پابندی فوراً ہٹ جاتی ہے۔ اگر لیٹ قسط کا آدھا ادا ہو جائے تو فون ایک قدم پیچھے رہتا ہے۔ آنے والی اور ایمرجنسی کالز ہمیشہ چلتی ہیں۔ آف ہو تو پہلی لیٹ قسط پر ہی پورا فون لاک۔ صرف ان معاہدوں پر لاگو جو اس کے آن ہوتے ہوئے دستخط ہوئے۔',
+  'Switch this on for the days below to apply.': 'نیچے دیے گئے دن لاگو کرنے کے لیے اسے آن کریں۔',
+  'SMS off': 'SMS بند',
+  'Outgoing calls off': 'باہر جانے والی کالز بند',
+  'Social & video apps off': 'سوشل اور ویڈیو ایپس بند',
+  'Full lock': 'پورا لاک',
+  'days late': 'دن لیٹ',
+  'Each stage must start later than the one before it, and the lock within 90 days.':
+    'ہر قدم پچھلے کے بعد شروع ہو، اور لاک 90 دن کے اندر۔',
+  "Customers who signed before this schedule existed stay on the old one (by installments missed), and a change here never makes an existing customer's schedule stricter than what they signed.":
+    'جن گاہکوں نے اس طریقے سے پہلے دستخط کیے وہ پرانے قاعدے پر رہتے ہیں (کتنی قسطیں لیٹ)، اور یہاں تبدیلی کسی پرانے گاہک پر اس سے زیادہ سختی نہیں کرتی جتنی اس نے دستخط کی تھی۔',
+  'Each restriction stage must start later than the one before it (for example 3, 7, 15, 20).':
+    'ہر قدم پچھلے کے بعد شروع ہونا چاہیے (مثلاً 3، 7، 15، 20)۔',
+  // device page: one phone's late-installment days
+  'Late installment: days for this phone': 'قسط لیٹ: اس فون کے دن',
+  'You can give this customer more days at any time. Fewer days than the customer signed for need a new agreement, so the smallest number allowed is shown under each box.':
+    'آپ اس گاہک کو کبھی بھی زیادہ دن دے سکتے ہیں۔ گاہک نے جتنے دن پر دستخط کیے ان سے کم کے لیے نیا معاہدہ چاہیے، اس لیے ہر خانے کے نیچے کم سے کم دن لکھے ہیں۔',
+  'Late-installment steps are switched off in Settings, so these days do nothing yet.':
+    'سیٹنگز میں قسط لیٹ والے قدم آف ہیں، اس لیے ابھی یہ دن کچھ نہیں کرتے۔',
+  'Fewer days than the customer signed for need a new agreement.':
+    'گاہک نے جتنے دن پر دستخط کیے ان سے کم کے لیے نیا معاہدہ چاہیے۔',
+  'Save days for this phone': 'اس فون کے دن محفوظ کریں',
+  'Use the shop settings again': 'دوبارہ دکان کی سیٹنگز لگائیں',
+  'Saved. The phone picks up the new days the next time it connects.':
+    'محفوظ ہو گیا۔ فون اگلی بار انٹرنیٹ سے جڑتے ہی نئے دن لے لے گا۔',
+  'This customer signed the older agreement, which counts missed installments instead of days.':
+    'اس گاہک نے پرانا معاہدہ دستخط کیا تھا، جس میں دنوں کے بجائے لیٹ قسطوں کی گنتی ہوتی ہے۔',
+  'Late-installment steps were off when this customer signed, so none apply to this phone.':
+    'جب اس گاہک نے دستخط کیے تب قسط لیٹ والے قدم آف تھے، اس لیے اس فون پر کوئی لاگو نہیں۔',
+  'No signed agreement covers this phone, so no steps apply.':
+    'اس فون کا کوئی دستخط شدہ معاہدہ نہیں، اس لیے کوئی قدم لاگو نہیں۔',
   'Automated locking is off, so no handset will act on this.':
     'خودکار لاک آف ہے، اس لیے کوئی فون اس پر عمل نہیں کرے گا۔',
   'Restrict a Handset That Stops Reporting': 'رابطہ بند کرنے والا فون',
@@ -1590,6 +1620,12 @@ export const URDU_PATTERNS: Array<[RegExp, string]> = [
 
   // restructure plan / waive late fee
   [/^Plan restructured into (\d+) new installment\(s\)\.$/, 'پلان $1 نئی قسطوں میں دوبارہ بن گیا۔'],
+  [/^Signed: (\d+) days$/, 'دستخط شدہ: $1 دن'],
+  // settings: late-installment steps
+  [
+    /^With a (\d+)-day grace period, SMS will actually go off on day (\d+): nothing is restricted during the grace period\.$/,
+    '$1 دن کی مہلت کے ساتھ SMS اصل میں $2 ویں دن بند ہوگا: مہلت کے دنوں میں کوئی پابندی نہیں لگتی۔',
+  ],
   // ---------------------------------------------------- Urdu only from here
   // Roman Urdu leaves these in English, where they read well enough. In a
   // right-to-left line the English word order does not.

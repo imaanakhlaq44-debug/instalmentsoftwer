@@ -7,8 +7,8 @@ import {
 import { deviceManagementService } from './DeviceManagementService.js';
 import { DeviceIntegrityService } from './DeviceIntegrityService.js';
 import { AuditService } from './AuditService.js';
-import { calculateLateFee, daysBetween, DEFAULT_POLICY, toDateOnly, toBusinessDate } from './InstallmentMath.js';
-import { stagedFullLockDue } from './StagedRestrictions.js';
+import { amountOutstanding, calculateLateFee, daysBetween, DEFAULT_POLICY, toDateOnly, toBusinessDate } from './InstallmentMath.js';
+import { evaluateStage, fullLockDue, stageWarning } from './StagedRestrictions.js';
 import { WhatsAppDispatchService } from './whatsapp/WhatsAppDispatchService.js';
 
 export interface OverdueEvaluationResult {
@@ -82,6 +82,8 @@ export class OverdueEngine {
     );
 
     const affectedPlans = new Set<string>();
+    /** Plans with something past due, checked for a stage beginning tomorrow. */
+    const stagePlans = new Set<string>();
 
     for (const inst of openInstallments) {
       const plan = plansById.get(inst.planId);
@@ -93,6 +95,7 @@ export class OverdueEngine {
       const pastGrace = inst.graceDate < todayStr;
       const pastDue = inst.dueDate < todayStr;
       const dueToday = inst.dueDate === todayStr;
+      if (pastDue && device) stagePlans.add(plan.id);
 
       // ---------------------------------------------------------------------
       // Late fee accrual (absolute, so it is safe to re-run)
@@ -154,12 +157,11 @@ export class OverdueEngine {
           });
           if (queued) result.notificationsQueued++;
 
-          // Under staged restrictions the first two missed installments are
-          // handled on the phone (calls/SMS, then apps); the full lock waits
-          // for the third, or for the final installment.
-          const lockNow =
-            !policy.stagedRestrictionsEnabled ||
-            stagedFullLockDue(await repo.installments.findByPlan(plan.id));
+          // Under staged restrictions the early stages are applied on the phone
+          // itself (SMS, calls, then apps); the full lock waits for the last
+          // stage of the schedule the customer signed: days late under terms
+          // v1.5+, the third (or final) missed installment before that.
+          const lockNow = await fullLockDue(device, policy, await repo.installments.findByPlan(plan.id), todayStr);
 
           // A phone sold without a lock has nothing to lock (and stays PENDING,
           // so the flagging branch below skips it too). The overdue notice
@@ -172,7 +174,7 @@ export class OverdueEngine {
                 userName: 'Auto-Lock Policy Engine',
                 userRole: 'SUPER_ADMIN',
                 reason: policy.stagedRestrictionsEnabled
-                  ? `Automated enforcement: a third installment (or the final one) is past the ${policy.gracePeriodDays}-day grace period.`
+                  ? `Automated enforcement: the overdue balance reached the full-lock stage of the staged restrictions.`
                   : `Automated enforcement: installment #${inst.installmentNumber} is past the ${policy.gracePeriodDays}-day grace period.`,
                 lockMessage: `DEVICE RESTRICTED: Installment payment overdue. Amount due: Rs. ${inst.amountDue.toLocaleString()}.`,
               });
@@ -232,8 +234,56 @@ export class OverdueEngine {
       await this.recalculatePlanFees(planId);
     }
 
+    // -----------------------------------------------------------------------
+    // The day before each stage begins, the customer is told what will stop
+    // working tomorrow and how to avoid it. The contract promises this.
+    // -----------------------------------------------------------------------
+    for (const planId of stagePlans) {
+      try {
+        if (await this.warnBeforeNextStage(plansById.get(planId)!, devicesById, policiesByDealer, todayStr)) {
+          result.warningsSent++;
+          result.notificationsQueued++;
+        }
+      } catch (err) {
+        console.error(`[overdue] Stage warning failed for plan ${planId}:`, err);
+      }
+    }
+
     await this.auditRun(result);
     return result;
+  }
+
+  /** Queues tomorrow's-stage warning for one plan, if a stage begins tomorrow. */
+  private static async warnBeforeNextStage(
+    plan: InstallmentPlan,
+    devicesById: Map<string, Device>,
+    policiesByDealer: Map<string, DevicePolicy>,
+    todayStr: string
+  ): Promise<boolean> {
+    const device = devicesById.get(plan.deviceId);
+    if (!device || device.noLock || ['PENDING', 'ENROLLED', 'LOCKED', 'LOCK_PENDING'].includes(device.status)) return false;
+    const policy = policiesByDealer.get(plan.dealerId) ?? ({ ...DEFAULT_POLICY, dealerId: plan.dealerId } as DevicePolicy);
+
+    const rows = await repo.installments.findByPlan(plan.id);
+    const { stage, tomorrow, schedule } = await evaluateStage(device, policy, rows, todayStr);
+    if (schedule?.mode !== 'DAYS' || tomorrow <= stage) return false;
+
+    const owed = rows
+      .filter((i) => i.status !== 'PAID' && i.dueDate < todayStr)
+      .reduce((sum, i) => sum + amountOutstanding(i), 0);
+    const dealer = await repo.dealers.findById(plan.dealerId);
+    const message = stageWarning(tomorrow, owed, dealer?.phone);
+    if (!message) return false;
+
+    return this.queueNotification({
+      dealerId: plan.dealerId,
+      customerId: plan.customerId,
+      deviceId: device.id,
+      type: 'PAYMENT_OVERDUE',
+      channel: this.reminderChannel(policy),
+      title: 'Restriction Tomorrow',
+      message,
+    });
   }
 
   private static async auditRun(result: OverdueEvaluationResult): Promise<void> {

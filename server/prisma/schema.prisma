@@ -552,6 +552,15 @@ model Device {
    */
   noLock           Boolean   @default(false) @map("no_lock")
 
+  // --- Late-installment steps for this phone ---------------------------------
+  /// Days late at which this phone loses SMS, outgoing calls, apps, then locks,
+  /// when the shop set them for this phone after the sale. Null follows the
+  /// shop's setting. Never applied below what the customer signed.
+  stageSmsDays   Int? @map("stage_sms_days")
+  stageCallsDays Int? @map("stage_calls_days")
+  stageAppsDays  Int? @map("stage_apps_days")
+  stageLockDays  Int? @map("stage_lock_days")
+
   // --- Location for recovery ---------------------------------------------------
   // Asked for only by a shop owner, only for a restricted or overdue phone whose
   // agreement allows it. The phone answers once and the request closes.
@@ -869,11 +878,22 @@ model DevicePolicy {
    */
   frpAccountIds            String[]          @default([]) @map("frp_account_ids")
   /**
-   * One missed installment blocks outgoing calls and SMS, two also suspend
+   * Staged restrictions before a full lock. Under terms v1.5+ they follow
+   * days late (the stage*Days below); under v1.2–v1.4 one missed installment
+   * blocks outgoing calls and SMS, two also suspend
    * social and video apps, three lock the phone. Off: the first missed
    * installment past grace locks it, as before.
    */
   stagedRestrictionsEnabled Boolean          @default(false) @map("staged_restrictions_enabled")
+  /**
+   * Days late (from the due date) at which each stage begins, for agreements
+   * signed under terms v1.5+: SMS off, then outgoing calls, then social and
+   * video apps, then a full lock. Each strictly later than the one before.
+   */
+  stageSmsDays             Int               @default(3) @map("stage_sms_days")
+  stageCallsDays           Int               @default(7) @map("stage_calls_days")
+  stageAppsDays            Int               @default(15) @map("stage_apps_days")
+  stageLockDays            Int               @default(20) @map("stage_lock_days")
   /**
    * The shop may ask a locked or overdue handset for its location, to recover
    * it. Only customers whose signed agreement (terms v1.3+) says so are ever

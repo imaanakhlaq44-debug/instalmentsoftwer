@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.js';
 import { EditDeviceModal } from '../components/modals/EditDeviceModal.js';
 import { GoogleIdGuideModal } from '../components/modals/GoogleIdGuideModal.js';
 import { FindPhoneCard } from '../components/devices/FindPhoneCard.js';
+import { RestrictionDaysCard } from '../components/devices/RestrictionDaysCard.js';
 import { RestructurePlanModal, WaiveLateFeeModal, ExtendGraceModal } from '../components/installments/PlanAdjustments.js';
 import { relativeTime } from '../utils/format.js';
 import {
@@ -832,6 +833,7 @@ export const DeviceDetailPage: React.FC = () => {
           */}
           {/* Owners only, and never for a phone that has no lock or has been released. */}
           {isDealerAdmin && !device.noLock && !isReleased && !isPending && <FindPhoneCard deviceId={device.id} />}
+          {isDealerAdmin && !device.noLock && !isReleased && <RestrictionDaysCard deviceId={device.id} />}
 
           {contract && (
             <div className="bg-white p-5 rounded-3xl border-2 border-ink-900 shadow-card space-y-3">

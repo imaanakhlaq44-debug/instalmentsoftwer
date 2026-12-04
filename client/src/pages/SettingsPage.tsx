@@ -43,6 +43,10 @@ export const SettingsPage: React.FC = () => {
     gracePeriodDays: 3,
     autoLockEnabled: false,
     stagedRestrictionsEnabled: false,
+    stageSmsDays: 3,
+    stageCallsDays: 7,
+    stageAppsDays: 15,
+    stageLockDays: 20,
     locationOnRecoveryEnabled: false,
     autoUnlockEnabled: true,
     lockWarningDays: 2,
@@ -84,6 +88,10 @@ export const SettingsPage: React.FC = () => {
           gracePeriodDays: data.policy.gracePeriodDays,
           autoLockEnabled: data.policy.autoLockEnabled,
           stagedRestrictionsEnabled: data.policy.stagedRestrictionsEnabled ?? false,
+          stageSmsDays: data.policy.stageSmsDays ?? 3,
+          stageCallsDays: data.policy.stageCallsDays ?? 7,
+          stageAppsDays: data.policy.stageAppsDays ?? 15,
+          stageLockDays: data.policy.stageLockDays ?? 20,
           locationOnRecoveryEnabled: data.policy.locationOnRecoveryEnabled ?? false,
           autoUnlockEnabled: data.policy.autoUnlockEnabled,
           lockWarningDays: data.policy.lockWarningDays,
@@ -109,7 +117,22 @@ export const SettingsPage: React.FC = () => {
     loadSettings();
   }, [selectedDealerId]);
 
+  // Each stage must start after the one before it; the server refuses otherwise.
+  const stagesInOrder =
+    policy.stageSmsDays >= 1 &&
+    policy.stageSmsDays < policy.stageCallsDays &&
+    policy.stageCallsDays < policy.stageAppsDays &&
+    policy.stageAppsDays < policy.stageLockDays &&
+    policy.stageLockDays <= 90;
+  // Nothing applies inside the grace period, so the first stage can start no
+  // earlier than the day after it ends.
+  const firstStageDay = Math.max(policy.stageSmsDays, policy.gracePeriodDays + 1);
+
   const handleSavePolicy = async () => {
+    if (!stagesInOrder) {
+      showToast('Each restriction stage must start later than the one before it (for example 3, 7, 15, 20).', 'error');
+      return;
+    }
     try {
       setSaving(true);
       await ApiService.updatePolicy({
@@ -222,28 +245,79 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
 
-          {/* Staged restrictions — calls/SMS, then apps, then the full lock */}
-          <div className="p-4 bg-slate-50 border rounded-2xl flex items-center justify-between gap-4">
-            <div>
-              <span className="font-bold text-slate-800 text-xs block">Staged Restrictions (calls → apps → lock)</span>
-              <span className="text-xs text-slate-500">
-                1 installment late: outgoing calls and SMS blocked. 2 late: WhatsApp, Facebook, TikTok, YouTube and
-                similar apps paused too. 3 late (or the last installment): full lock. Incoming and emergency calls
-                always work. Off: the first late installment locks the phone. Applies to agreements signed while it is on.
-              </span>
-              {!policy.autoLockEnabled && policy.stagedRestrictionsEnabled && (
-                <span className="mt-1 block text-xs font-bold text-amber-700">
-                  Automated locking is off, so no handset will act on this.
+          {/* Staged restrictions — SMS, calls, apps, then the full lock, by days late */}
+          <div className="p-4 bg-slate-50 border rounded-2xl space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <span className="font-bold text-slate-800 text-xs block">Late installment: what turns off after how many days</span>
+                <span className="text-xs text-slate-500">
+                  Counted from the due date of the oldest unpaid installment. The customer gets a message the day before
+                  each step, and paying lifts every step straight away. If half the late installment is paid, the
+                  phone stays one step behind. Incoming and emergency calls always work. Switched off, the first late
+                  installment locks the whole phone. Applies to agreements signed while it is on.
                 </span>
-              )}
+                {!policy.autoLockEnabled && policy.stagedRestrictionsEnabled && (
+                  <span className="mt-1 block text-xs font-bold text-amber-700">
+                    Automated locking is off, so no handset will act on this.
+                  </span>
+                )}
+              </div>
+              <input
+                type="checkbox"
+                aria-label="Staged restrictions"
+                checked={policy.stagedRestrictionsEnabled}
+                onChange={(e) => setPolicy({ ...policy, stagedRestrictionsEnabled: e.target.checked })}
+                className="w-5 h-5 shrink-0 text-blue-600 rounded-lg focus:ring-blue-500 cursor-pointer"
+              />
             </div>
-            <input
-              type="checkbox"
-              aria-label="Staged restrictions"
-              checked={policy.stagedRestrictionsEnabled}
-              onChange={(e) => setPolicy({ ...policy, stagedRestrictionsEnabled: e.target.checked })}
-              className="w-5 h-5 shrink-0 text-blue-600 rounded-lg focus:ring-blue-500 cursor-pointer"
-            />
+
+            {!policy.stagedRestrictionsEnabled && (
+              <p className="text-xs font-bold text-amber-700">
+                Switch this on for the days below to apply.
+              </p>
+            )}
+            <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {(
+                    [
+                      ['stageSmsDays', 'SMS off'],
+                      ['stageCallsDays', 'Outgoing calls off'],
+                      ['stageAppsDays', 'Social & video apps off'],
+                      ['stageLockDays', 'Full lock'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="block rounded-xl border bg-white p-3">
+                      <span className="block text-xs font-bold text-slate-700">{label}</span>
+                      <span className="mt-1 flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          aria-label={`${label} after days late`}
+                          value={policy[key]}
+                          onChange={(e) => setPolicy({ ...policy, [key]: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })}
+                          className="w-16 rounded-lg border px-2 py-1 text-sm font-bold text-slate-900"
+                        />
+                        <span className="text-xs text-slate-500">days late</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {!stagesInOrder ? (
+                  <p className="text-xs font-bold text-red-600">
+                    Each stage must start later than the one before it, and the lock within 90 days.
+                  </p>
+                ) : firstStageDay > policy.stageSmsDays ? (
+                  <p className="text-xs text-amber-700">
+                    {/* One string, so the translator sees one line it can match. */}
+                    {`With a ${policy.gracePeriodDays}-day grace period, SMS will actually go off on day ${firstStageDay}: nothing is restricted during the grace period.`}
+                  </p>
+                ) : null}
+                <p className="text-xs text-slate-500">
+                  Customers who signed before this schedule existed stay on the old one (by installments missed), and a
+                  change here never makes an existing customer's schedule stricter than what they signed.
+                </p>
+            </>
           </div>
 
           {/* Location for recovery — consent-gated, owner-only, logged */}

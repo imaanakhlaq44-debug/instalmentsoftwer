@@ -841,9 +841,39 @@ export const ROMAN_URDU: Record<string, string> = {
   'Automated Remote Device Locking': 'Khud lock',
   'When enabled, devices with unpaid installments exceeding grace period are automatically restricted.':
     'On ho to riayat ke din guzarne par jin ki qist ada nahin, woh phone khud lock ho jayenge.',
-  'Staged Restrictions (calls → apps → lock)': 'Darja ba darja pabandi (calls → apps → lock)',
-  '1 installment late: outgoing calls and SMS blocked. 2 late: WhatsApp, Facebook, TikTok, YouTube and similar apps paused too. 3 late (or the last installment): full lock. Incoming and emergency calls always work. Off: the first late installment locks the phone. Applies to agreements signed while it is on.':
-    '1 qist late: bahar ki calls aur SMS band. 2 late: WhatsApp, Facebook, TikTok, YouTube jaisi apps bhi band. 3 late (ya aakhri qist): poora lock. Aane wali aur emergency calls hamesha chalti hain. Off ho to pehli late qist par hi phone lock. Sirf un agreements par lagu jo is ke on hote hue sign hue.',
+  'Late installment: what turns off after how many days': 'Qist late hone par kitne din baad kya band ho',
+  'Counted from the due date of the oldest unpaid installment. The customer gets a message the day before each step, and paying lifts every step straight away. If half the late installment is paid, the phone stays one step behind. Incoming and emergency calls always work. Switched off, the first late installment locks the whole phone. Applies to agreements signed while it is on.':
+    'Din sab se purani ada na ki gayi qist ki tareekh se gine jate hain. Har qadam se ek din pehle customer ko message jata hai, aur payment karte hi har pabandi foran hat jati hai. Agar late qist ka aadha ada ho jaye to phone ek qadam peeche rehta hai. Aane wali aur emergency calls hamesha chalti hain. Off ho to pehli late qist par hi poora phone lock. Sirf un agreements par lagu jo is ke on hote hue sign hue.',
+  'Switch this on for the days below to apply.': 'Neeche diye gaye din lagu karne ke liye isay on karein.',
+  'SMS off': 'SMS band',
+  'Outgoing calls off': 'Bahar ki calls band',
+  'Social & video apps off': 'Social aur video apps band',
+  'Full lock': 'Poora lock',
+  'days late': 'din late',
+  'Each stage must start later than the one before it, and the lock within 90 days.':
+    'Har qadam pichhle se baad mein shuru ho, aur lock 90 din ke andar.',
+  "Customers who signed before this schedule existed stay on the old one (by installments missed), and a change here never makes an existing customer's schedule stricter than what they signed.":
+    'Jin customers ne is tareeqe se pehle sign kiya wo purane qaide par rehte hain (kitni qistein late), aur yahan tabdeeli kisi purane customer par us se zyada sakhti nahin karti jitni us ne sign ki thi.',
+  'Each restriction stage must start later than the one before it (for example 3, 7, 15, 20).':
+    'Har qadam pichhle se baad mein shuru hona chahiye (maslan 3, 7, 15, 20).',
+  // device page: one phone's late-installment days
+  'Late installment: days for this phone': 'Qist late: is phone ke din',
+  'You can give this customer more days at any time. Fewer days than the customer signed for need a new agreement, so the smallest number allowed is shown under each box.':
+    'Aap is customer ko kabhi bhi zyada din de sakte hain. Customer ne jitne din sign kiye un se kam ke liye naya agreement chahiye, is liye har box ke neeche kam se kam din likhe hain.',
+  'Late-installment steps are switched off in Settings, so these days do nothing yet.':
+    'Settings mein qist late wale qadam off hain, is liye abhi ye din kuch nahin karte.',
+  'Fewer days than the customer signed for need a new agreement.':
+    'Customer ne jitne din sign kiye un se kam ke liye naya agreement chahiye.',
+  'Save days for this phone': 'Is phone ke din save karein',
+  'Use the shop settings again': 'Dobara dukaan ki settings lagayein',
+  'Saved. The phone picks up the new days the next time it connects.':
+    'Save ho gaya. Phone agli dafa internet se judte hi naye din le lega.',
+  'This customer signed the older agreement, which counts missed installments instead of days.':
+    'Is customer ne purana agreement sign kiya tha, jis mein din ke bajaye late qiston ki ginti hoti hai.',
+  'Late-installment steps were off when this customer signed, so none apply to this phone.':
+    'Jab is customer ne sign kiya tab qist late wale qadam off the, is liye is phone par koi lagu nahin.',
+  'No signed agreement covers this phone, so no steps apply.':
+    'Is phone ka koi sign shuda agreement nahin, is liye koi qadam lagu nahin.',
   'Automated locking is off, so no handset will act on this.': 'Khud lock off hai, is liye koi phone is par amal nahin karega.',
   'Restrict a Handset That Stops Reporting': 'Raabta band karne wala phone',
   'A phone kept offline cannot receive a lock command. With this on, the phone restricts itself after this many days without reaching the server — but only while an installment is actually past its grace period, and only for customers whose signed agreement says so. Requires automated locking to be on. 0 turns it off; the minimum otherwise is 3 days.':
@@ -1622,4 +1652,10 @@ export const ROMAN_URDU_PATTERNS: Array<[RegExp, string]> = [
   [/^This gives them (\d+) locks now and cannot be undone\.$/, 'Is se dukaan ko abhi $1 locks mil jayenge, aur yeh wapas nahin ho sakta.'],
   // restructure plan / waive late fee
   [/^Plan restructured into (\d+) new installment\(s\)\.$/, 'Plan $1 nayi qiston mein dobara ban gaya.'],
+  [/^Signed: (\d+) days$/, 'Sign kiye: $1 din'],
+  // settings: late-installment steps
+  [
+    /^With a (\d+)-day grace period, SMS will actually go off on day (\d+): nothing is restricted during the grace period\.$/,
+    '$1 din ki riayat ke saath SMS asal mein $2ve din band hoga: riayat ke dinon mein koi pabandi nahin lagti.',
+  ],
 ];

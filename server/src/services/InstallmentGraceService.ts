@@ -3,7 +3,7 @@ import { repo } from '../db/repositories/index.js';
 import { AppError } from '../utils/AppError.js';
 import { AuditService } from './AuditService.js';
 import { toBusinessDate, amountOutstanding } from './InstallmentMath.js';
-import { stagedFullLockDue } from './StagedRestrictions.js';
+import { fullLockDue } from './StagedRestrictions.js';
 import { deviceCommandSignal } from './DeviceCommandSignal.js';
 import { UserRole } from '../types/index.js';
 export class InstallmentGraceService {
@@ -21,7 +21,7 @@ export class InstallmentGraceService {
    const device=await repo.devices.findById(plan.deviceId,tx);let unlockQueued=false;
    if(device){
     const policy=await repo.devicePolicies.findByDealer(device.dealerId,tx);
-    const needsFullLock=policy?.stagedRestrictionsEnabled?stagedFullLockDue(rows):overdue.length>0;
+    const needsFullLock=policy?await fullLockDue(device,policy,rows,today):overdue.length>0;
     const automated=!!device.lockReason&&(/^(Automated enforcement:|Installment #.*overdue)/i.test(device.lockReason));
     const autoUnlock=automated&&!needsFullLock&&['LOCKED','LOCK_PENDING'].includes(device.status);
     await tx.device.update({where:{id:device.id},data:{commandVersion:{increment:1},...(device.status==='OVERDUE'&&!overdue.length?{status:'ACTIVE',lockReason:null}:{}),...(autoUnlock?{status:'UNLOCK_PENDING',pendingCommand:'UNLOCK',pendingCommandAt:new Date(),lockReason:'Grace extended by the shop.'}:{})}});

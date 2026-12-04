@@ -3,6 +3,7 @@ package pk.almassdm.dpc.data
 import android.content.Context
 import android.content.SharedPreferences
 import pk.almassdm.dpc.admin.FactoryResetProtection
+import pk.almassdm.dpc.admin.StagedRestrictions
 
 /**
  * The handset's own state.
@@ -147,7 +148,7 @@ class Prefs(context: Context) {
             .putInt(KEY_P_OFFLINE_DAYS, policy.offlineLockAfterDays)
             .putInt(KEY_P_GRACE_DAYS, policy.gracePeriodDays)
             .putString(KEY_P_FRP_IDS, policy.frpAccountIds.joinToString("|"))
-            .putInt(KEY_P_STAGE, policy.restrictionLevel)
+            .putInt(KEY_P_STAGE_V2, policy.restrictionStage)
             .putString(KEY_P_STAGE_APPS, policy.restrictedApps.joinToString("|"))
             .apply()
     }
@@ -165,7 +166,11 @@ class Prefs(context: Context) {
         gracePeriodDays = prefs.getInt(KEY_P_GRACE_DAYS, 0),
         frpAccountIds = prefs.getString(KEY_P_FRP_IDS, "")
             .orEmpty().split("|").filter { it.isNotBlank() },
-        restrictionLevel = prefs.getInt(KEY_P_STAGE, 0),
+        restrictionStage = if (prefs.contains(KEY_P_STAGE_V2)) {
+            prefs.getInt(KEY_P_STAGE_V2, 0)
+        } else {
+            StagedRestrictions.stageFromLevel(prefs.getInt(KEY_P_STAGE, 0))
+        },
         restrictedApps = prefs.getString(KEY_P_STAGE_APPS, "")
             .orEmpty().split("|").filter { it.isNotBlank() },
         dealerName = prefs.getString(KEY_P_DEALER, null),
@@ -206,12 +211,23 @@ class Prefs(context: Context) {
         )
     }
 
-    /** Whether this app has turned off outgoing calls and SMS (staged level 1+). */
-    var stageRestrictionsOn: Boolean
-        get() = prefs.getBoolean(KEY_STAGE_ON, false)
-        set(value) = prefs.edit().putBoolean(KEY_STAGE_ON, value).apply()
+    /**
+     * User restrictions this app has set for a stage (no SMS, no outgoing calls),
+     * so exactly those are cleared. Before app 1.9 a single flag covered both;
+     * a phone upgraded with that flag on is read as having both set.
+     */
+    var stageRestrictions: Set<String>
+        get() = if (prefs.contains(KEY_STAGE_SET)) {
+            prefs.getStringSet(KEY_STAGE_SET, emptySet()).orEmpty().toSet()
+        } else if (prefs.getBoolean(KEY_STAGE_ON, false)) {
+            StagedRestrictions.ALL_RESTRICTIONS.toSet()
+        } else {
+            emptySet()
+        }
+        set(value) = prefs.edit().putStringSet(KEY_STAGE_SET, value).remove(KEY_STAGE_ON).apply()
 
-    /** Apps this app suspended at staged level 2, so exactly those are released. */
+
+    /** Apps this app suspended at stage 3, so exactly those are released. */
     var stageSuspendedApps: Set<String>
         get() = prefs.getStringSet(KEY_STAGE_SUSPENDED, emptySet()).orEmpty().toSet()
         set(value) = prefs.edit().putStringSet(KEY_STAGE_SUSPENDED, value).apply()
@@ -265,8 +281,11 @@ class Prefs(context: Context) {
         private const val KEY_FRP_DETAIL = "frp_detail"
         private const val KEY_FRP_VERIFIED_COUNT = "frp_verified_count"
         private const val KEY_P_STAGE = "policy_restriction_level"
+        /** The stage (0–3) since app 1.9; the key above held the older 0–2 level. */
+        private const val KEY_P_STAGE_V2 = "policy_restriction_stage"
         private const val KEY_P_STAGE_APPS = "policy_restricted_apps"
         private const val KEY_STAGE_ON = "stage_restrictions_on"
+        private const val KEY_STAGE_SET = "stage_restrictions_set"
         private const val KEY_STAGE_SUSPENDED = "stage_suspended_apps"
         private const val KEY_RELEASED = "released"
         private const val KEY_ATTESTATION_CHALLENGE = "attestation_challenge"

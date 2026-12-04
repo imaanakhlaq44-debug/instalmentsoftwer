@@ -9,6 +9,8 @@ import { DeviceReleaseService } from '../services/DeviceReleaseService.js';
 import { RegistrationClosureService } from '../services/RegistrationClosureService.js';
 import { LocationService } from '../services/LocationService.js';
 import { OfflineUnlockService } from '../services/OfflineUnlockCode.js';
+import { phoneStageDaysView, setPhoneStageDays } from '../services/PhoneStageDays.js';
+import { MAX_STAGE_DAYS } from '../services/StagedRestrictions.js';
 import {
   requireDealerAdmin,
   requireDealerStaff,
@@ -657,6 +659,44 @@ devicesRouter.get(
         ipAddress: clientIp(req),
       })
     );
+  })
+);
+
+/**
+ * This phone's late-installment days: SMS off, calls off, apps off, full lock.
+ * The owner may give the customer more days than they signed for, never fewer.
+ */
+devicesRouter.get('/:id/restriction-days', requireDealerAdmin, asyncHandler(async (req, res) => {
+  const device = await repo.devices.findById(routeParam(req, 'id'));
+  if (!device) throw AppError.notFound('Device');
+  assertDealerAccess(req, device.dealerId, 'device');
+
+  res.json(await phoneStageDaysView(device));
+}));
+
+const stageDay = z.number().int().min(1).max(MAX_STAGE_DAYS);
+const restrictionDaysSchema = z.union([
+  z.object({ reset: z.literal(true) }).strict(),
+  z.object({ sms: stageDay, calls: stageDay, apps: stageDay, lock: stageDay }).strict(),
+]);
+
+devicesRouter.put(
+  '/:id/restriction-days',
+  requireDealerAdmin,
+  validateBody(restrictionDaysSchema),
+  asyncHandler(async (req, res) => {
+    const user = getAuthUser(req);
+    const device = await repo.devices.findById(routeParam(req, 'id'));
+    if (!device) throw AppError.notFound('Device');
+    assertDealerAccess(req, device.dealerId, 'device');
+
+    const body = req.body as z.infer<typeof restrictionDaysSchema>;
+    const view = await setPhoneStageDays({
+      device,
+      days: 'reset' in body ? null : body,
+      actor: { userId: user.userId, name: user.name, role: user.role, ipAddress: clientIp(req) },
+    });
+    res.json(view);
   })
 );
 

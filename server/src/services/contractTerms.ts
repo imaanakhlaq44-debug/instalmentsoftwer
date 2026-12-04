@@ -23,7 +23,7 @@
  * `termsDiscloseOfflineLock` refuses that version and contracts signed under it
  * keep rendering — and keep meaning — exactly what they said.
  */
-export const CURRENT_TERMS_VERSION = '1.4';
+export const CURRENT_TERMS_VERSION = '1.5';
 
 /**
  * Whether the version somebody signed under actually tells them about the
@@ -81,6 +81,27 @@ export function termsDiscloseIntegrityChecks(termsVersion: string): boolean {
   return major > 1 || (major === 1 && minor >= 4);
 }
 
+/**
+ * v1.5 replaces the installment-count stages of v1.2 with stages by days late:
+ * SMS, then outgoing calls, then social and video apps, then a full lock, each
+ * after a stated number of days, all within the first month. The day counts
+ * are printed from the snapshot, so each customer signs the exact schedule
+ * that applies to them. Contracts signed under v1.2–v1.4 keep the count
+ * schedule they agreed to.
+ */
+export function termsDiscloseDayStages(termsVersion: string): boolean {
+  const [major = 0, minor = 0] = termsVersion.split('.').map((part) => Number(part) || 0);
+  return major > 1 || (major === 1 && minor >= 5);
+}
+
+/** Days late at which each stage begins. Each strictly later than the last. */
+export interface StageDays {
+  sms: number;
+  calls: number;
+  apps: number;
+  lock: number;
+}
+
 /** Factory-reset protection is disclosed by the same version, v1.4. */
 export function termsDiscloseResetProtection(termsVersion: string): boolean {
   return termsDiscloseIntegrityChecks(termsVersion);
@@ -113,8 +134,11 @@ export interface ContractSnapshot {
    * rather than defaulting it to something the customer never saw.
    */
   offlineLock?: { enabled: boolean; afterDays: number };
-  /** Staged restrictions as they stood at signing. Absent before terms v1.2. */
-  stagedRestrictions?: { enabled: boolean };
+  /**
+   * Staged restrictions as they stood at signing. Absent before terms v1.2.
+   * `days` is the schedule by days late, printed from terms v1.5.
+   */
+  stagedRestrictions?: { enabled: boolean; days?: StageDays };
   /** Location for recovery as it stood at signing. Absent before terms v1.3. */
   locationOnRecovery?: { enabled: boolean };
   schedule: { installmentNumber: number; amountDue: number; dueDate: string }[];
@@ -148,7 +172,11 @@ export function renderClauses(
 ): ContractClause[] {
   let clauses = clausesV1_0(snapshot);
   if (termsDiscloseOfflineLock(termsVersion)) clauses = withOfflineRule(clauses, snapshot);
-  if (termsDiscloseStagedRestrictions(termsVersion)) clauses = withStagedRestrictions(clauses, snapshot);
+  if (termsDiscloseDayStages(termsVersion) && snapshot.stagedRestrictions?.days) {
+    clauses = withDayStages(clauses, snapshot);
+  } else if (termsDiscloseStagedRestrictions(termsVersion)) {
+    clauses = withStagedRestrictions(clauses, snapshot);
+  }
   if (termsDiscloseLocation(termsVersion)) clauses = withLocationOnRecovery(clauses, snapshot);
   if (termsDiscloseIntegrityChecks(termsVersion)) clauses = withIntegrityAndResetProtection(clauses, snapshot);
   return clauses;
@@ -315,6 +343,42 @@ function withStagedRestrictions(clauses: ContractClause[], snapshot: ContractSna
             `دو اقساط بقایا ہوں تو سوشل میڈیا، میسجنگ اور ویڈیو ایپس (جیسے واٹس ایپ، فیس بک، ٹک ٹاک، یوٹیوب) بھی بند ہو جائیں گی۔ ` +
             `تین اقساط بقایا ہوں، یا آخری قسط مہلت کے بعد ادا نہ ہو، تو موبائل اوپر بیان کردہ طریقے سے بند ہو جائے گا۔ ` +
             `ہر مرحلے میں آنے والی کالیں اور ایمرجنسی کال چلتی رہیں گی، اور بقایا ادائیگی درج ہوتے ہی پابندی ختم ہو جائے گی۔`,
+        }
+  );
+}
+
+/**
+ * Clause 4, extended for terms v1.5: the stages by days late. Every day count
+ * is this customer's own, and the paragraph says what keeps working, that a
+ * warning comes the day before each step, and that payment lifts it at once.
+ */
+function withDayStages(clauses: ContractClause[], snapshot: ContractSnapshot): ContractClause[] {
+  const staged = snapshot.stagedRestrictions;
+  if (!staged?.enabled || !staged.days) return clauses;
+  const { sms, calls, apps, lock } = staged.days;
+
+  return clauses.map((clause) =>
+    !clause.heading.startsWith('4.')
+      ? clause
+      : {
+          ...clause,
+          body:
+            `${clause.body}\n\n` +
+            `Restrictions are applied in stages, counted from the due date of the oldest unpaid installment, and ` +
+            `never within the grace period. ${sms} days late, the handset cannot send SMS. ${calls} days late, it ` +
+            `also cannot make outgoing calls. ${apps} days late, social media, messaging and video apps (such as ` +
+            `WhatsApp, Facebook, TikTok and YouTube) are also paused. ${lock} days late, the handset is restricted as ` +
+            `described above. A message is sent the day before each stage begins. If at least half of the late ` +
+            `installment has been paid, the handset stays one stage behind. At every stage incoming calls and ` +
+            `emergency calls keep working, and every stage is lifted as soon as the overdue payment is recorded.`,
+          bodyUr:
+            `${clause.bodyUr}\n\n` +
+            `پابندیاں مرحلہ وار لگیں گی، جو سب سے پرانی بقایا قسط کی تاریخ سے گنی جائیں گی، اور مہلت کے دوران کبھی نہیں لگیں گی۔ ` +
+            `${sms} دن تاخیر پر موبائل سے SMS نہیں بھیجے جا سکیں گے۔ ${calls} دن تاخیر پر باہر کال بھی نہیں ہو سکے گی۔ ` +
+            `${apps} دن تاخیر پر سوشل میڈیا، میسجنگ اور ویڈیو ایپس (جیسے واٹس ایپ، فیس بک، ٹک ٹاک، یوٹیوب) بھی بند ہو جائیں گی۔ ` +
+            `${lock} دن تاخیر پر موبائل اوپر بیان کردہ طریقے سے بند ہو جائے گا۔ ہر مرحلے سے ایک دن پہلے پیغام بھیجا جائے گا۔ ` +
+            `اگر تاخیر والی قسط کا کم از کم آدھا حصہ ادا ہو چکا ہو تو موبائل ایک مرحلہ پیچھے رہے گا۔ ` +
+            `ہر مرحلے میں آنے والی کالیں اور ایمرجنسی کال چلتی رہیں گی، اور بقایا ادائیگی درج ہوتے ہی ہر پابندی ختم ہو جائے گی۔`,
         }
   );
 }

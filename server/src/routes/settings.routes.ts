@@ -10,6 +10,7 @@ import { WhatsAppDispatchService } from '../services/whatsapp/WhatsAppDispatchSe
 import { WHATSAPP_LANGUAGES } from '../services/whatsapp/templates.js';
 import { toPublicUser } from '../services/AuthService.js';
 import { DEFAULT_POLICY } from '../services/InstallmentMath.js';
+import { MAX_STAGE_DAYS, policyStageDays, stageDaysInOrder } from '../services/StagedRestrictions.js';
 import {
   requireDealerAdmin, getAuthUser, resolveDealerScope, resolveWritableDealerId, clientIp,
 } from '../middleware/auth.js';
@@ -82,6 +83,11 @@ const policySchema = z
     gracePeriodDays: z.number().int().min(0).max(30).optional(),
     autoLockEnabled: z.boolean().optional(),
     stagedRestrictionsEnabled: z.boolean().optional(),
+    /** Days late at which each stage begins. Checked as a set below: each after the last. */
+    stageSmsDays: z.number().int().min(1).max(MAX_STAGE_DAYS).optional(),
+    stageCallsDays: z.number().int().min(1).max(MAX_STAGE_DAYS).optional(),
+    stageAppsDays: z.number().int().min(1).max(MAX_STAGE_DAYS).optional(),
+    stageLockDays: z.number().int().min(1).max(MAX_STAGE_DAYS).optional(),
     locationOnRecoveryEnabled: z.boolean().optional(),
     autoUnlockEnabled: z.boolean().optional(),
     lockWarningDays: z.number().int().min(0).max(15).optional(),
@@ -184,6 +190,20 @@ settingsRouter.put('/policy', (req, res, next) => {
     );
   }
 
+  const stageDaysTouched =
+    updates.stageSmsDays !== undefined || updates.stageCallsDays !== undefined ||
+    updates.stageAppsDays !== undefined || updates.stageLockDays !== undefined;
+  const stageDays = policyStageDays({ ...existing, ...updates });
+  if (stageDaysTouched && !stageDaysInOrder(stageDays)) {
+    throw AppError.badRequest(
+      'Each stage must start later than the one before it: SMS, then calls, then apps, then the full lock ' +
+        `(for example 3, 7, 15 and 20 days), and the lock within ${MAX_STAGE_DAYS} days.`
+    );
+  }
+  const previousStageDays = policyStageDays(existing);
+  const stageDaysChanged =
+    stageDaysTouched && JSON.stringify(stageDays) !== JSON.stringify(previousStageDays);
+
   const updated = await repo.devicePolicies.update(existing.id, {
     ...updates,
     updatedAt: new Date().toISOString(),
@@ -223,7 +243,11 @@ settingsRouter.put('/policy', (req, res, next) => {
       : `${user.name} set Factory Reset Protection to ${updates.frpAccountIds!.length} Google account(s): ` +
         `${updates.frpAccountIds!.join(', ')}.`
     : stagedChanged
-    ? `${user.name} turned staged restrictions (calls/SMS, then apps, then lock) ${updates.stagedRestrictionsEnabled ? 'ON' : 'OFF'}.`
+    ? `${user.name} turned staged restrictions (SMS, calls, apps, then lock) ${updates.stagedRestrictionsEnabled ? 'ON' : 'OFF'}.`
+    : stageDaysChanged
+    ? `${user.name} set the restriction stages to SMS at ${stageDays.sms}, calls at ${stageDays.calls}, apps at ` +
+      `${stageDays.apps} and the full lock at ${stageDays.lock} days late. It applies to agreements signed from now on; ` +
+      'earlier ones are never made stricter than what was signed.'
     : autoLockChanged
     ? `${user.name} turned automatic device locking ${updates.autoLockEnabled ? 'ON' : 'OFF'}.`
     : offlineLockChanged
@@ -246,7 +270,7 @@ settingsRouter.put('/policy', (req, res, next) => {
     userId: user.userId,
     actorName: user.name,
     actorRole: user.role,
-    action: autoLockChanged || offlineLockChanged || frpChanged || stagedChanged || locationChanged ? 'AUTO_LOCK_POLICY_CHANGED' : 'POLICY_UPDATED',
+    action: autoLockChanged || offlineLockChanged || frpChanged || stagedChanged || stageDaysChanged || locationChanged ?'AUTO_LOCK_POLICY_CHANGED' : 'POLICY_UPDATED',
     targetType: 'POLICY',
     targetId: existing.id,
     details,
