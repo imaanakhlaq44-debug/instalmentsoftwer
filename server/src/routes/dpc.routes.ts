@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { repo } from '../db/repositories/index.js';
 import { EnrollmentService } from '../services/EnrollmentService.js';
 import { offlineLockDaysFor } from '../services/OfflineLockPolicy.js';
-import { RESTRICTED_APPS, restrictionLevelFor } from '../services/StagedRestrictions.js';
+import { RESTRICTED_APPS, legacyLevel, restrictionStageFor, STAGE } from '../services/StagedRestrictions.js';
 import { LocationService } from '../services/LocationService.js';
 import { resetProtectionDisclosedFor } from '../services/DisclosurePolicy.js';
 import { DeviceIntegrityService } from '../services/DeviceIntegrityService.js';
@@ -99,10 +99,16 @@ interface DevicePolicyView {
    */
   frpAccountIds: string[];
   /**
-   * Staged restrictions short of a full lock: 0 none, 1 outgoing calls and SMS
-   * off, 2 also the apps in `restrictedApps` suspended. Always 0 while locked
-   * (the lock covers everything) and whenever the signed contract does not
-   * describe the stages.
+   * Staged restrictions short of a full lock: 0 none, 1 SMS off, 2 also
+   * outgoing calls off, 3 also the apps in `restrictedApps` suspended. Always 0
+   * while locked (the lock covers everything) and whenever the signed contract
+   * does not describe the stages. Read by handset app 1.9+.
+   */
+  restrictionStage: 0 | 1 | 2 | 3;
+  /**
+   * The same, for handset apps older than 1.9, which know only 0, 1 (calls and
+   * SMS together) and 2 (also apps). See `legacyLevel`: never stricter than
+   * `restrictionStage`.
    */
   restrictionLevel: 0 | 1 | 2;
   restrictedApps: string[];
@@ -129,7 +135,7 @@ async function buildPolicyView(device: Device): Promise<DevicePolicyView> {
 
   const setupPending = ['PENDING','ENROLLED'].includes(device.status);
   const locked = device.status === 'LOCKED';
-  const restrictionLevel = locked || setupPending ? 0 : await restrictionLevelFor(device, policy, installments);
+  const restrictionStage = locked || setupPending ? 0 : await restrictionStageFor(device, policy, installments);
 
   return {
     locked,
@@ -147,8 +153,9 @@ async function buildPolicyView(device: Device): Promise<DevicePolicyView> {
       !setupPending && unpaid.length > 0 && (policy.frpAccountIds?.length ?? 0) > 0 && (await resetProtectionDisclosedFor(device))
         ? policy.frpAccountIds ?? []
         : [],
-    restrictionLevel,
-    restrictedApps: restrictionLevel >= 2 ? [...RESTRICTED_APPS] : [],
+    restrictionStage,
+    restrictionLevel: legacyLevel(restrictionStage),
+    restrictedApps: restrictionStage >= STAGE.APPS ? [...RESTRICTED_APPS] : [],
     reportLocation: await LocationService.shouldReport(device, policy),
     contact: dealer ? { dealerName: dealer.name, dealerPhone: dealer.phone } : null,
   };
@@ -251,7 +258,7 @@ dpcRouter.post(
       deviceId: result.device.id,
       deviceToken: result.deviceToken,
       checkInIntervalSeconds: 900,
-      policy: { ...(await buildPolicyView(result.device)), locked: false, offlineLockAfterDays: 0, restrictionLevel: 0, restrictedApps: [], frpAccountIds: [] },
+      policy: { ...(await buildPolicyView(result.device)), locked: false, offlineLockAfterDays: 0, restrictionStage: 0, restrictionLevel: 0, restrictedApps: [], frpAccountIds: [] },
     });
   })
 );
@@ -305,7 +312,7 @@ dpcRouter.post(
     if (device.status === 'ENROLLED') {
       if (body.isDeviceOwner !== true || body.setupComplete !== true) {
         await repo.devices.update(device.id, { isOnline: false });
-        res.json({ status: 'ENROLLED', command: null, checkInIntervalSeconds: 900, policy: { ...(await buildPolicyView(device)), locked: false, offlineLockAfterDays: 0, restrictionLevel: 0, restrictedApps: [], frpAccountIds: [] } });
+        res.json({ status: 'ENROLLED', command: null, checkInIntervalSeconds: 900, policy: { ...(await buildPolicyView(device)), locked: false, offlineLockAfterDays: 0, restrictionStage: 0, restrictionLevel: 0, restrictedApps: [], frpAccountIds: [] } });
         return;
       }
       device = await confirmEnrollment(device, nowIso);

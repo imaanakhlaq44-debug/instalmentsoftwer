@@ -249,12 +249,12 @@ class DpcSync(context: Context) {
     }
 
     /**
-     * Keeps calls/SMS and app suspension at the level the server names. Like
+     * Keeps SMS, calls and app suspension at the stage the server names. Like
      * FRP, a refusal is logged and retried next check-in; it never blocks the
      * lock protocol.
      */
     private fun syncStagedRestrictions(policy: PolicyView) {
-        val outcome = lockController.applyStagedRestrictions(policy.restrictionLevel, policy.restrictedApps)
+        val outcome = lockController.applyStagedRestrictions(policy.restrictionStage, policy.restrictedApps)
         if (outcome is LockController.Outcome.Refused) {
             Log.w(TAG, "Staged restrictions not in force: ${outcome.reason}")
         }

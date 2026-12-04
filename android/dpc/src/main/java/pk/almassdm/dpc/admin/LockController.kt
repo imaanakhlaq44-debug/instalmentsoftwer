@@ -325,27 +325,30 @@ class LockController(context: Context) {
     // -----------------------------------------------------------------------
 
     /**
-     * Brings calls/SMS and app suspension in line with [level] (0, 1 or 2).
-     * Runs on every check-in and does nothing when nothing changed. What was
-     * actually applied is remembered, so a later release undoes exactly that.
+     * Brings SMS, outgoing calls and app suspension in line with [stage]
+     * (0 to 3). Runs on every check-in and does nothing when nothing changed.
+     * What was actually applied is remembered, so a later release undoes
+     * exactly that.
      */
-    fun applyStagedRestrictions(level: Int, apps: List<String>): Outcome {
+    fun applyStagedRestrictions(stage: Int, apps: List<String>): Outcome {
         if (!isDeviceOwner) return Outcome.Refused("device-owner privileges are not held")
 
         val installed = apps.filter { isInstalled(it) }.toSet()
+        val restrictionsNow = prefs.stageRestrictions
         val plan = StagedRestrictions.plan(
-            level = level,
+            stage = stage,
             requestedApps = apps,
             installed = installed,
             suspendedNow = prefs.stageSuspendedApps,
-            restrictionsOn = prefs.stageRestrictionsOn,
+            restrictionsNow = restrictionsNow,
         )
         if (plan.isEmpty) return Outcome.Applied
 
         plan.addRestrictions.forEach(::addRestriction)
         plan.clearRestrictions.forEach(::clearRestriction)
-        if (plan.addRestrictions.isNotEmpty()) prefs.stageRestrictionsOn = true
-        if (plan.clearRestrictions.isNotEmpty()) prefs.stageRestrictionsOn = false
+        if (plan.addRestrictions.isNotEmpty() || plan.clearRestrictions.isNotEmpty()) {
+            prefs.stageRestrictions = restrictionsNow + plan.addRestrictions - plan.clearRestrictions.toSet()
+        }
 
         var suspended = prefs.stageSuspendedApps
         if (plan.suspend.isNotEmpty()) {

@@ -78,7 +78,7 @@ Also true, and easy to miss:
 - **Offline command queue** — a lock issued to an offline phone becomes `LOCK_PENDING` and is applied when the device next checks in. The dashboard never claims a lock took effect when it hasn't.
 - **The offline rule** — a handset kept off the network restricts itself once it has been out of contact past the dealer's limit *and* an installment is genuinely past its grace period. Off by default, and refused for any customer whose signed agreement does not disclose it. See [The offline rule](#-the-offline-rule-a-phone-that-cannot-be-reached).
 - Single-use, device-bound, cryptographically random enrollment tokens.
-- **Staged restrictions** — outgoing calls and SMS first, then chosen apps, then the full lock at the third missed installment (or the final one). Only for customers whose signed terms (v1.2+) describe the stages.
+- **Staged restrictions** — by days late (terms v1.5+): SMS off at 3 days, outgoing calls at 7, social and video apps at 15, the full lock at 20 (each the shop's setting, frozen into the contract), with a warning the day before each stage and a part payment of half holding the phone one stage back. Customers who signed v1.2–v1.4 stay on the older schedule: calls and SMS, then apps, then the lock at the third missed installment (or the final one). After the sale the owner can give one phone more days (device page → *Late installment: days for this phone*), never fewer than the customer signed: fewer needs a new agreement. The handset is woken and picks the change up at once, and an automatic lock is lifted if the new days put the phone back below it.
 - **Re-enrol after a wipe** — `POST /api/devices/:id/re-enroll` puts a factory-reset phone back to `PENDING` for a fresh QR, on the lock it already holds.
 - **Release on payoff** — the last payment marks the phone `INACTIVE` inside the payment transaction; the app then undoes every restriction and gives up device owner, so the customer can uninstall it. A shop owner can also release by hand.
 - **Tamper alerts** — the handset reports its IMEI(s), serial, device-owner state and integrity signals on every check-in; the server compares them with the sale record and raises flags on the dashboard. See [Hardware integrity](#hardware-integrity-and-tamper-alerts).
@@ -559,6 +559,7 @@ act on it:
 |---|---|---|
 | restricts itself after days offline | v1.1 | `OfflineLockPolicy.ts` |
 | restricts calls/SMS, then apps, in stages | v1.2 | `StagedRestrictions.ts` |
+| restricts SMS, calls, apps, then locks, by days late | v1.5 | `StagedRestrictions.ts` |
 | reports one location to recover a locked or overdue phone | v1.3 | `LocationService.ts` |
 | reports IMEI/serial and root/bootloader state, and can be locked for tampering with nothing overdue | v1.4 | `DisclosurePolicy.ts` |
 | is tied to the shop's Google account after a wipe (FRP) | v1.4 | `DisclosurePolicy.ts` |
@@ -825,7 +826,7 @@ committed, then typechecks, tests and builds both halves of the app.
 | `tests/api/contract-pdf.test.ts` | The PDF endpoint's access rules (no session, own shop, own customer, another customer, another dealership) checked before anything renders; what the document carries; escaping; and a real Chromium render where one is installed |
 | `tests/api/licenses.test.ts` | A lock is spent once at enrolment and stamped with the IMEI, re-enrolment spends nothing, a paid-off device never returns its lock, running out stops the counter but leaves the QR valid, and only the platform can mint stock |
 | `tests/unit/pack-pricing.test.ts` | The price per lock at each tier, for any number from 1 to 500 |
-| `tests/api/staged-restrictions.test.ts`, `tests/unit/staged-restrictions.test.ts` | Which level a phone is at, that it is 0 without the policy, a valid contract and v1.2 terms all agreeing, and the engine locking only at the third or final missed installment |
+| `tests/api/staged-restrictions.test.ts`, `tests/unit/staged-restrictions.test.ts` | Which stage a phone is at by days late (v1.5) or by installments missed (v1.2–v1.4); nothing inside grace or without the policy, a valid contract and the right terms; a half-paid installment held one stage back; never stricter than the signed schedule; the warning the day before; the engine locking at 20 days |
 | `tests/api/re-enroll.test.ts` | A wiped phone gets a new QR on the lock it already holds, its old credential stops working, and only that dealer's admin can do it |
 | `tests/api/release.test.ts` | The last payment releases the phone, a manual release needs a reason, and a released phone is answered "no longer under management" |
 | `tests/api/no-lock-sales.test.ts` | A sale without a lock spends nothing, gets no QR and cannot be locked |

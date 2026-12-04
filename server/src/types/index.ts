@@ -181,6 +181,11 @@ export interface Device {
    * for good: no QR, no lock spent, no lock command.
    */
   noLock?: boolean;
+  /** This phone's own late-installment days, set after the sale. Null: the shop's. */
+  stageSmsDays?: number | null;
+  stageCallsDays?: number | null;
+  stageAppsDays?: number | null;
+  stageLockDays?: number | null;
 
   // --- Hardware identity & tamper detection ----------------------------------
   /** Primary hardware identifier reported by DPC (raw only for Dealer Admin / Super Admin). */
@@ -451,8 +456,13 @@ export interface DevicePolicy {
   dealerId: string;
   gracePeriodDays: number;
   autoLockEnabled: boolean;
-  /** Calls/SMS, then apps, then a full lock, as installments are missed. */
+  /** SMS, calls, apps, then a full lock: by days late (terms v1.5+), or by installments missed. */
   stagedRestrictionsEnabled?: boolean;
+  /** Days late at which each stage begins (terms v1.5+). Defaults 3, 7, 15, 20. */
+  stageSmsDays?: number;
+  stageCallsDays?: number;
+  stageAppsDays?: number;
+  stageLockDays?: number;
   locationOnRecoveryEnabled?: boolean;
   autoUnlockEnabled: boolean;
   lockWarningDays: number;

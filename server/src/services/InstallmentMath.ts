@@ -121,6 +121,21 @@ export const DEFAULT_POLICY: Pick<
   lateFeeMaxPerInstallment: 5000,
 };
 
+/** Days late at which each restriction stage begins. What the shops asked for. */
+export const DEFAULT_STAGE_DAYS = { sms: 3, calls: 7, apps: 15, lock: 20 } as const;
+
+/** The dealer's live stage day counts, falling back to the defaults for any not set. */
+export function policyStageDays(
+  policy: Partial<Pick<DevicePolicy, 'stageSmsDays' | 'stageCallsDays' | 'stageAppsDays' | 'stageLockDays'>>
+): { sms: number; calls: number; apps: number; lock: number } {
+  return {
+    sms: policy.stageSmsDays ?? DEFAULT_STAGE_DAYS.sms,
+    calls: policy.stageCallsDays ?? DEFAULT_STAGE_DAYS.calls,
+    apps: policy.stageAppsDays ?? DEFAULT_STAGE_DAYS.apps,
+    lock: policy.stageLockDays ?? DEFAULT_STAGE_DAYS.lock,
+  };
+}
+
 /**
  * Calculates the TOTAL late fee an installment should carry as of `asOfDate`.
  *

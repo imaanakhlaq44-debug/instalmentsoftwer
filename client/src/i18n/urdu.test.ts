@@ -56,6 +56,11 @@ describe('toUrdu', () => {
     expect(visible(toUrdu('Down payment for Galaxy A15 (8/128)'))).toBe('Galaxy A15 (8/128) کا ایڈوانس');
   });
 
+  it('translates the grace-period note under the late-installment steps', () => {
+    expect(visible(toUrdu('With a 5-day grace period, SMS will actually go off on day 6: nothing is restricted during the grace period.')))
+      .toBe('5 دن کی مہلت کے ساتھ SMS اصل میں 6 ویں دن بند ہوگا: مہلت کے دنوں میں کوئی پابندی نہیں لگتی۔');
+  });
+
   it('falls back to English for a line it does not know', () => {
     expect(visible(toUrdu('A sentence added on another branch'))).toBe('A sentence added on another branch');
   });

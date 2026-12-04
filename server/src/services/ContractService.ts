@@ -4,9 +4,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../db/repositories/index.js';
 import { Tx } from '../db/prisma.js';
 import { AuditService } from './AuditService.js';
-import { DEFAULT_POLICY } from './InstallmentMath.js';
+import { DEFAULT_POLICY, policyStageDays } from './InstallmentMath.js';
 import { AppError } from '../utils/AppError.js';
-import { Contract, Installment, InstallmentPlan, UserRole } from '../types/index.js';
+import { Contract, DevicePolicy, Installment, InstallmentPlan, UserRole } from '../types/index.js';
 import {
   CURRENT_TERMS_VERSION,
   ContractSnapshot,
@@ -500,6 +500,9 @@ export class ContractService {
       // stages only if they were on when this customer signed.
       stagedRestrictions: {
         enabled: effective.autoLockEnabled === true && effective.stagedRestrictionsEnabled === true,
+        // Clause 4 of terms v1.5 prints these day counts, and the handset is
+        // never put on a stricter schedule than the one signed here.
+        days: policyStageDays(effective as Partial<DevicePolicy>),
       },
       // Frozen too: clause 4 of terms v1.3 mentions location only if the shop
       // had it on when this customer signed, and only then may it be asked for.

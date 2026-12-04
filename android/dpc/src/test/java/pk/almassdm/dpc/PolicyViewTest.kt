@@ -17,19 +17,35 @@ import pk.almassdm.dpc.data.PolicyView
 class PolicyViewTest {
 
     @Test
-    fun `reads the staged restriction level and app list`() {
+    fun `reads the restriction stage and app list`() {
         val policy = PolicyView.fromJson(
-            JSONObject("""{ "restrictionLevel": 2, "restrictedApps": ["com.whatsapp", " com.whatsapp ", ""] }""")
+            JSONObject(
+                """{ "restrictionStage": 3, "restrictionLevel": 2, "restrictedApps": ["com.whatsapp", " com.whatsapp ", ""] }"""
+            )
         )
-        assertEquals(2, policy.restrictionLevel)
+        assertEquals(3, policy.restrictionStage)
         assertEquals(listOf("com.whatsapp"), policy.restrictedApps)
     }
 
     @Test
+    fun `the stage wins over the old level, so SMS alone is possible`() {
+        val policy = PolicyView.fromJson(JSONObject("""{ "restrictionStage": 1, "restrictionLevel": 0 }"""))
+        assertEquals(1, policy.restrictionStage)
+    }
+
+    @Test
+    fun `an older server's level is read as the stage it meant`() {
+        assertEquals(2, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": 1 }""")).restrictionStage)
+        assertEquals(3, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": 2 }""")).restrictionStage)
+    }
+
+    @Test
     fun `an older server asks for no stage, and nonsense is clamped`() {
-        assertEquals(0, PolicyView.fromJson(JSONObject("{}")).restrictionLevel)
-        assertEquals(2, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": 7 }""")).restrictionLevel)
-        assertEquals(0, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": -1 }""")).restrictionLevel)
+        assertEquals(0, PolicyView.fromJson(JSONObject("{}")).restrictionStage)
+        assertEquals(3, PolicyView.fromJson(JSONObject("""{ "restrictionStage": 7 }""")).restrictionStage)
+        assertEquals(0, PolicyView.fromJson(JSONObject("""{ "restrictionStage": -1 }""")).restrictionStage)
+        assertEquals(3, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": 7 }""")).restrictionStage)
+        assertEquals(0, PolicyView.fromJson(JSONObject("""{ "restrictionLevel": -1 }""")).restrictionStage)
     }
 
     @Test

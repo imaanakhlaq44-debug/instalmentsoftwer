@@ -1,6 +1,7 @@
 package pk.almassdm.dpc.data
 
 import org.json.JSONObject
+import pk.almassdm.dpc.admin.StagedRestrictions
 
 /**
  * Everything the server is willing to tell a handset about its own situation.
@@ -34,8 +35,8 @@ data class PolicyView(
      * an empty list once nothing is owed, and the phone then drops it.
      */
     val frpAccountIds: List<String> = emptyList(),
-    /** 0 none, 1 no outgoing calls or SMS, 2 also [restrictedApps] suspended. */
-    val restrictionLevel: Int = 0,
+    /** 0 none, 1 no SMS, 2 also no outgoing calls, 3 also [restrictedApps] suspended. */
+    val restrictionStage: Int = 0,
     val restrictedApps: List<String> = emptyList(),
     /**
      * The shop asked for this phone's location to recover it, and the server
@@ -82,7 +83,12 @@ data class PolicyView(
                 // Absent means no: an older server never asks for a location.
                 reportLocation = json.optBoolean("reportLocation", false),
                 // Absent means none: an older server never asks for a stage.
-                restrictionLevel = json.optInt("restrictionLevel", 0).coerceIn(0, 2),
+                // A server that predates stages by days sends only the old level.
+                restrictionStage = if (json.has("restrictionStage")) {
+                    json.optInt("restrictionStage", 0).coerceIn(0, StagedRestrictions.MAX_STAGE)
+                } else {
+                    StagedRestrictions.stageFromLevel(json.optInt("restrictionLevel", 0))
+                },
                 restrictedApps = json.optJSONArray("restrictedApps").let { list ->
                     buildList {
                         for (i in 0 until (list?.length() ?: 0)) {

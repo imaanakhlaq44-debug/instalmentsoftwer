@@ -91,20 +91,34 @@ enforcement for a determined customer rather than escaping it.
 
 A full lock at the first missed installment is heavy for a customer who is a
 few days short. With staged restrictions on (the dealer's Settings), the server
-sends a `restrictionLevel` on every check-in and the phone applies it:
+sends a `restrictionStage` on every check-in and the phone applies it. The
+server works the stage out; for agreements signed under terms v1.5+ it follows
+days late (defaults below, each the shop's setting frozen into the contract):
 
-| Level | When | What stops working |
+| Stage | When (v1.5 default) | What stops working |
 |---|---|---|
-| 0 | Nothing overdue | Nothing |
-| 1 | One installment past grace | Outgoing calls and SMS (`DISALLOW_OUTGOING_CALLS`, `DISALLOW_SMS`) |
-| 2 | Two past grace | Level 1, plus the apps in `restrictedApps` suspended (`setPackagesSuspended`) |
-| Lock | Three past grace, or the final installment | The existing full lock |
+| 0 | Nothing late, or still in grace | Nothing |
+| 1 | 3 days late | SMS (`DISALLOW_SMS`) |
+| 2 | 7 days late | Stage 1, plus outgoing calls (`DISALLOW_OUTGOING_CALLS`) |
+| 3 | 15 days late | Stage 2, plus the apps in `restrictedApps` suspended (`setPackagesSuspended`) |
+| Lock | 20 days late | The existing full lock |
 
-Incoming calls and emergency calls work at every level. A suspended app keeps
+Customers who signed v1.2–v1.4 stay on the older schedule: one installment
+past grace is stage 2, two is stage 3, three (or the final one) the lock.
+
+Incoming calls and emergency calls work at every stage. A suspended app keeps
 its data; it just cannot be opened. `StagedRestrictions` works out the changes
 without touching Android and is unit-tested. The phone remembers what it
-applied (`Prefs.stageRestrictionsOn`, `Prefs.stageSuspendedApps`), so it undoes
+applied (`Prefs.stageRestrictions`, `Prefs.stageSuspendedApps`), so it undoes
 exactly that, including in `releaseFromManagement()`.
+
+**Older apps and older servers.** App 1.9 reads `restrictionStage`; before it,
+the app read only `restrictionLevel` (0, 1 = calls and SMS, 2 = also apps). The
+server still sends that level for older apps, mapped so it is never stricter
+than the stage: stage 1 (SMS only) has no old equivalent, so an old app leaves
+the phone alone until calls go too. A 1.9 app talking to an older server reads
+its `restrictionLevel` as the stage it meant (1 → 2, 2 → 3). A phone upgraded
+with the old single "calls and SMS on" flag set is read as having both set.
 
 **Why not "one SIM, then both SIMs".** Android gives a device-owner app no way
 to switch off a single SIM slot. Only the carrier or the OEM firmware can. Calls
@@ -390,7 +404,7 @@ not an owner. That refusal appearing on the dashboard is the protocol working.
 admin/   AlmasDeviceAdminReceiver — provisioning hook
          LockController         — everything that actually restricts the phone
          FactoryResetProtection — which FRP call is due, if any, and the read-back report
-         StagedRestrictions     — level → restrictions and suspended apps
+         StagedRestrictions     — stage → restrictions and suspended apps
          LocationReporter       — one fix for an approved recovery request
          DeviceIntegrity(+Collector) — IMEIs, serial, root/bootloader signals
          KeyAttestor, AttestationChallenge — the secure chip's signed word

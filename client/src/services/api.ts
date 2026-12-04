@@ -23,6 +23,29 @@ export interface ApiErrorDetail {
 
 /** An error carrying the server's status code and field-level validation detail. */
 /** GET /devices/imei-status/:imei — see RegistrationClosureService on the server. */
+/** Days late at which each step starts: SMS off, outgoing calls off, apps off, full lock. */
+export interface RestrictionDays {
+  sms: number;
+  calls: number;
+  apps: number;
+  lock: number;
+}
+
+export interface RestrictionDaysView {
+  /** False when this customer's agreement has no day schedule; `reason` says why. */
+  applies: boolean;
+  reason: string | null;
+  /** Whether the shop has the steps (and automatic locking) switched on. */
+  shopEnabled: boolean;
+  /** What the customer signed: the fewest days allowed for this phone. */
+  signed: RestrictionDays | null;
+  shop: RestrictionDays;
+  /** This phone's own days, or null when it follows the shop's. */
+  phone: RestrictionDays | null;
+  /** What the phone actually follows now. */
+  effective: RestrictionDays | null;
+}
+
 export type ImeiStatus =
   | { registered: false }
   | {
@@ -332,6 +355,19 @@ export class ApiService {
 
   static correctImei(id: string, data: { imei: string; reason: string }) {
     return this.request<any>(`/devices/${id}/correct-imei`, { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  /** After how many days late this phone loses SMS, calls, apps, then locks. */
+  static getRestrictionDays(id: string) {
+    return this.request<RestrictionDaysView>(`/devices/${encodeURIComponent(id)}/restriction-days`);
+  }
+
+  /** Gives this phone its own days (never fewer than signed), or `{ reset: true }` for the shop's. */
+  static setRestrictionDays(id: string, data: RestrictionDays | { reset: true }) {
+    return this.request<RestrictionDaysView>(`/devices/${encodeURIComponent(id)}/restriction-days`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   }
 
   /** Acknowledge and clear a resolved security tamper alert on a device. */

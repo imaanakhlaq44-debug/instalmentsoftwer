@@ -11,6 +11,7 @@ import { AuditService } from './AuditService.js';
 import { DeviceReleaseService } from './DeviceReleaseService.js';
 import { AppError } from '../utils/AppError.js';
 import { amountOutstanding, DEFAULT_POLICY, toBusinessDate } from './InstallmentMath.js';
+import { fullLockDue, wakeHandset } from './StagedRestrictions.js';
 
 export interface PaymentActor {
   userId: string;
@@ -651,8 +652,6 @@ export class PaymentService {
     hasOverdue: boolean,
     tx: Tx
   ): Promise<PendingUnlock | undefined> {
-    if (hasOverdue) return undefined;
-
     const plan = await repo.installmentPlans.findById(planId, tx);
     if (!plan) return undefined;
 
@@ -664,6 +663,25 @@ export class PaymentService {
 
     const policy = await resolvePolicy(device.dealerId, tx);
     if (!policy.autoUnlockEnabled) return undefined;
+
+    if (hasOverdue) {
+      // Something is still late. Under staged restrictions an automatic lock
+      // is lifted anyway once the plan has dropped back below the lock stage
+      // (the oldest installment paid, say): the earlier stages then apply on
+      // the phone instead. A lock a person put on by hand is theirs to lift.
+      const locked = device.status === 'LOCKED' || device.status === 'LOCK_PENDING';
+      const automated = !!device.lockReason && /^(Automated enforcement:|Installment #.*overdue)/i.test(device.lockReason);
+      if (!locked || !automated || !policy.stagedRestrictionsEnabled) return undefined;
+      const rows = await repo.installments.findByPlan(plan.id, tx);
+      if (await fullLockDue(device, policy as DevicePolicy, rows)) return undefined;
+      return {
+        deviceId: device.id,
+        reason:
+          `Automatic unlock: payment ${payment.receiptNumber || payment.referenceNumber} brought the plan back below ` +
+          'the full-lock stage. Earlier stages still apply until the rest is paid.',
+        flagOnly: false,
+      };
+    }
 
     return {
       deviceId: device.id,
@@ -678,6 +696,14 @@ export class PaymentService {
     unlock: PendingUnlock | undefined,
     actor: PaymentActor
   ): Promise<PaymentOutcome> {
+    // Staged restrictions (SMS, calls, apps) are worked out afresh on every
+    // check-in, so the handset only needs telling to check in now. Any applied
+    // payment can lower the stage, a part payment included.
+    if (outcome.allocations.length > 0 && outcome.payment?.planId) {
+      const plan = await repo.installmentPlans.findById(outcome.payment.planId);
+      if (plan) await wakeHandset(plan.deviceId);
+    }
+
     if (!unlock) return outcome;
 
     try {

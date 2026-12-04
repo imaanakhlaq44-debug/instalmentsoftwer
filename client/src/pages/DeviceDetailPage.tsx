@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.js';
 import { EditDeviceModal } from '../components/modals/EditDeviceModal.js';
 import { GoogleIdGuideModal } from '../components/modals/GoogleIdGuideModal.js';
 import { FindPhoneCard } from '../components/devices/FindPhoneCard.js';
+import { RestrictionDaysCard } from '../components/devices/RestrictionDaysCard.js';
 import { DeviceStatusBadge } from '../components/devices/DeviceStatusBadge.js';
 import { RecordPaymentSheet } from '../components/payments/RecordPaymentSheet.js';
 import { RestructurePlanModal, WaiveLateFeeModal, ExtendGraceModal } from '../components/installments/PlanAdjustments.js';
@@ -981,6 +982,8 @@ export const DeviceDetailPage: React.FC = () => {
 
           {/* Owners only, and never for a phone that has no lock or has been released. */}
           {isDealerAdmin && isManaged && !isPending && <FindPhoneCard deviceId={device.id} />}
+          {/* How many days late before SMS, calls, apps, then the lock: more days for this one customer. */}
+          {isDealerAdmin && isManaged && <RestrictionDaysCard deviceId={device.id} />}
         </div>
 
         {/* ------------------------------------------------ Right column */}
