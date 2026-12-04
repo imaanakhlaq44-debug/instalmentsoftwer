@@ -39,6 +39,14 @@ const listQuerySchema = paginationSchema.extend({
   tamper: z.enum(['true', 'false']).optional(),
   /** 'refused' shows managed phones whose OS/OEM refused Factory Reset Protection. */
   frp: z.enum(['refused']).optional(),
+  /**
+   * Phones whose registration was closed (taken back from the customer).
+   * Left out by default so a returned phone leaves the shop's list; 'true'
+   * shows only those, 'all' shows both. The records themselves are never deleted.
+   */
+  closed: z.enum(['true', 'false', 'all']).optional(),
+  /** 'true' only managed phones that have not checked in for 72 hours (the dashboard's silent count). */
+  silent: z.enum(['true']).optional(),
 });
 
 /**
@@ -69,6 +77,8 @@ devicesRouter.get(
       lockable: q.lockable === undefined ? undefined : q.lockable === 'true',
       tamper: q.tamper === undefined ? undefined : q.tamper === 'true',
       frp: q.frp,
+      closed: q.closed ?? 'false',
+      silent: q.silent === 'true',
       search: q.search,
       page: q.page,
       limit: q.limit,

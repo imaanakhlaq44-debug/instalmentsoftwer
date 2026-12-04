@@ -291,6 +291,17 @@ export const customers = {
 // Devices
 // ---------------------------------------------------------------------------
 
+/** A managed phone counts as silent after this long without reaching the server (dashboard and list agree). */
+export const SILENT_AFTER_MS = 72 * 3_600_000;
+/** Statuses in which a silent phone is worth a look: managed, and not waiting for setup or released. */
+export const SILENT_STATUSES: Array<'ACTIVE' | 'OVERDUE' | 'LOCK_PENDING' | 'LOCKED' | 'UNLOCK_PENDING'> = [
+  'ACTIVE',
+  'OVERDUE',
+  'LOCK_PENDING',
+  'LOCKED',
+  'UNLOCK_PENDING',
+];
+
 export const devices = {
   ...makeRepository<Device>('device'),
 
@@ -322,14 +333,28 @@ export const devices = {
       lockable?: boolean;
       tamper?: boolean;
       frp?: 'refused';
+      /** Closed registrations (phones taken back): 'false' leaves them out, 'true' only them, 'all' both. Default 'all'. */
+      closed?: 'true' | 'false' | 'all';
+      /** Only managed phones that have not checked in for 72 hours. */
+      silent?: boolean;
       search?: string;
     } & PageArgs,
     tx?: Tx
   ): Promise<Page<Device>> {
     const where: Record<string, unknown> = { ...dealerScope(args.dealerId) };
 
+    if (args.closed === 'false') where.retiredAt = null;
+    if (args.closed === 'true') where.retiredAt = { not: null };
     if (args.customerId) where.customerId = args.customerId;
-    if (args.status && args.status !== 'ALL') where.status = args.status === 'SETUP_PENDING' ? { in: ['PENDING','ENROLLED'] } : args.status;
+    if (args.status && args.status !== 'ALL') {
+      // LOCKED includes a lock still on its way to the phone, as the dashboard's locked count does.
+      where.status =
+        args.status === 'SETUP_PENDING'
+          ? { in: ['PENDING', 'ENROLLED'] }
+          : args.status === 'LOCKED'
+          ? { in: ['LOCKED', 'LOCK_PENDING'] }
+          : args.status;
+    }
     if (args.brand && args.brand !== 'ALL') where.brand = { equals: args.brand, mode: 'insensitive' };
     if (args.lockable !== undefined) where.noLock = !args.lockable;
     if (args.tamper !== undefined) {
@@ -341,6 +366,17 @@ export const devices = {
       if (!args.status || args.status === 'ALL') {
         where.status = { notIn: ['REMOVED', 'INACTIVE'] };
       }
+    }
+    if (args.silent) {
+      // The same rule as the dashboard's silentDevices count: a managed phone
+      // that has not reached the server for 72 hours. Kept under AND so it does
+      // not collide with the search's OR.
+      const cutoff = new Date(Date.now() - SILENT_AFTER_MS);
+      where.noLock = false;
+      where.AND = [
+        { status: { in: SILENT_STATUSES } },
+        { OR: [{ lastCheckInAt: { lt: cutoff } }, { lastCheckInAt: null, lastSeen: { lt: cutoff } }] },
+      ];
     }
 
     if (args.search) {

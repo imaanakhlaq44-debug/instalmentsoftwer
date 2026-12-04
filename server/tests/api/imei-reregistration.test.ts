@@ -173,3 +173,21 @@ describe('POST /api/devices/:id/close-registration', () => {
     expect(after.outstandingAmount).toBe(before.outstandingAmount - plan.remainingBalance);
   });
 });
+
+describe('GET /api/devices after a registration is closed', () => {
+  it('leaves the returned phone out of the list, and shows it under closed=true', async () => {
+    const { device } = await financedDevice();
+    const ids = async (query: string) =>
+      ((await as(ACCOUNTS.dealerAdmin).get(`/api/devices?limit=100${query}`).expect(200)).body.data as Array<{ id: string }>).map((d) => d.id);
+
+    expect(await ids('')).toContain(device.id);
+
+    await close(device.id, device.imei.slice(-4)).expect(200);
+
+    expect(await ids('')).not.toContain(device.id);
+    expect(await ids('&closed=true')).toEqual([device.id]);
+    expect(await ids('&closed=all')).toContain(device.id);
+    // The record itself is kept.
+    expect(await repo.devices.findById(device.id)).not.toBeNull();
+  });
+});

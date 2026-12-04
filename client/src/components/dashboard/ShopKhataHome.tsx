@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, MessageCircle, Plus, RefreshCw, Search, ShieldAlert, Wallet } from 'lucide-react';
+import { ArrowRight, Lock, MessageCircle, Plus, RefreshCw, Search, ShieldAlert, Smartphone, WifiOff, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { ApiService } from '../../services/api.js';
 import { firstName, money } from '../../utils/format.js';
@@ -32,6 +32,8 @@ export interface KhataStats {
   collectedThisMonth?: number;
   outstandingAmount?: number;
   silentDevices?: number;
+  overdueDevices?: number;
+  lockedDevices?: number;
   frpRefusedDevices?: number;
   frpConfigured?: boolean | null;
 }
@@ -175,6 +177,24 @@ export const ShopKhataHome: React.FC<{ layout?: 'app' | 'web' }> = ({ layout = '
             </div>
           </section>
 
+          {/* Phones at a glance: each tile opens the list already filtered to what it counts. */}
+          {stats && (
+            <nav className="khata-phones" aria-label="Phones at a glance">
+              <button type="button" className="khata-phone-tile late" onClick={() => navigate('/devices?status=OVERDUE')} data-testid="tile-late">
+                <strong data-i18n-skip>{stats.overdueDevices ?? 0}</strong>
+                <span>Late phones</span>
+              </button>
+              <button type="button" className="khata-phone-tile locked" onClick={() => navigate('/devices?status=LOCKED')} data-testid="tile-locked">
+                <strong data-i18n-skip>{stats.lockedDevices ?? 0}</strong>
+                <span><Lock aria-hidden="true" />Locked phones</span>
+              </button>
+              <button type="button" className="khata-phone-tile" onClick={() => navigate('/devices')} data-testid="tile-all">
+                <Smartphone aria-hidden="true" className="khata-phone-tile-icon" />
+                <span>All phones</span>
+              </button>
+            </nav>
+          )}
+
           {web && dock}
 
           {stats && stats.pendingVerificationAmount > 0 && (
@@ -187,9 +207,19 @@ export const ShopKhataHome: React.FC<{ layout?: 'app' | 'web' }> = ({ layout = '
               <ShieldAlert aria-hidden="true" /><span>{stats.tamperAlertDevices} <span>Phones need inspection</span></span><ArrowRight className="rtl:rotate-180" aria-hidden="true" />
             </button>
           )}
-          {stats && ((stats.silentDevices ?? 0) > 0 || (stats.frpRefusedDevices ?? 0) > 0) && (
-            <button type="button" className="khata-alert" onClick={() => navigate('/devices')}>
-              <ShieldAlert aria-hidden="true" /><span>Check phone connection or protection</span><ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+          {/* Each alert names its own problem and opens the list on exactly those phones. */}
+          {stats && (stats.silentDevices ?? 0) > 0 && (
+            <button type="button" className="khata-alert" onClick={() => navigate('/devices?silent=true')}>
+              <WifiOff aria-hidden="true" />
+              <span>{stats.silentDevices === 1 ? '1 phone offline for 3+ days' : `${stats.silentDevices} phones offline for 3+ days`}</span>
+              <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+            </button>
+          )}
+          {stats && (stats.frpRefusedDevices ?? 0) > 0 && (
+            <button type="button" className="khata-alert" onClick={() => navigate('/devices?frp=refused')}>
+              <ShieldAlert aria-hidden="true" />
+              <span>{stats.frpRefusedDevices === 1 ? '1 phone without reset protection' : `${stats.frpRefusedDevices} phones without reset protection`}</span>
+              <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
             </button>
           )}
           {stats && stats.frpConfigured === false && canAct && (
@@ -209,7 +239,12 @@ export const ShopKhataHome: React.FC<{ layout?: 'app' | 'web' }> = ({ layout = '
           <ul className="khata-list">
             {today?.customers.map((c) => (
               <li key={c.planId} className="khata-customer">
-                <button type="button" className="khata-customer-top" onClick={() => navigate(`/customers/${c.customerId}`)}>
+                {/* The phone's page holds every action for this sale; the customer page is the fallback when the plan has no phone. */}
+                <button
+                  type="button"
+                  className="khata-customer-top"
+                  onClick={() => navigate(c.deviceId ? `/devices/${c.deviceId}` : `/customers/${c.customerId}`)}
+                >
                   <span className="khata-avatar" aria-hidden="true" data-i18n-skip>{initials(c.customerName)}</span>
                   <span className="khata-who">
                     <strong data-i18n-skip>{c.customerName}</strong>

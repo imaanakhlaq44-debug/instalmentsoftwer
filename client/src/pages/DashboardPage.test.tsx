@@ -75,3 +75,71 @@ it('does not expose staff work to a customer', async () => {
   expect(api.to('GET /dashboard/attention')).toHaveLength(0);
   expect(screen.queryByRole('button', { name: /New sale/ })).not.toBeInTheDocument();
 });
+
+// ---------------------------------------------------------------------------
+// Phones at a glance, and alerts that open exactly the phones they count
+// ---------------------------------------------------------------------------
+
+it('shows late and locked phone counts that open the phones list filtered to them', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/stats': { ...stats, overdueDevices: 3, lockedDevices: 2 } });
+
+  const tiles = within(await screen.findByRole('navigation', { name: 'Phones at a glance' }));
+  expect(tiles.getByTestId('tile-late')).toHaveTextContent('3Late phones');
+  expect(tiles.getByTestId('tile-locked')).toHaveTextContent('2Locked phones');
+
+  fireEvent.click(tiles.getByTestId('tile-late'));
+  expect(await screen.findByText('Went to /devices?status=OVERDUE')).toBeInTheDocument();
+});
+
+it('opens the locked phones and all phones from their tiles', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/stats': { ...stats, overdueDevices: 0, lockedDevices: 1 } });
+  fireEvent.click(await screen.findByTestId('tile-locked'));
+  expect(await screen.findByText('Went to /devices?status=LOCKED')).toBeInTheDocument();
+});
+
+it('names each phone problem in its own alert and opens just those phones', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/stats': { ...stats, silentDevices: 3, frpRefusedDevices: 1 } });
+
+  expect(await screen.findByRole('button', { name: /3 phones offline for 3\+ days/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /1 phone without reset protection/ }));
+  expect(await screen.findByText('Went to /devices?frp=refused')).toBeInTheDocument();
+});
+
+it('opens the offline phones from their alert', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/stats': { ...stats, silentDevices: 1 } });
+  fireEvent.click(await screen.findByRole('button', { name: /1 phone offline for 3\+ days/ }));
+  expect(await screen.findByText('Went to /devices?silent=true')).toBeInTheDocument();
+});
+
+it('shows no phone alerts when every phone is fine', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/stats': { ...stats, silentDevices: 0, frpRefusedDevices: 0 } });
+  await screen.findByRole('navigation', { name: 'Phones at a glance' });
+  expect(screen.queryByRole('button', { name: /offline for 3\+ days/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /without reset protection/ })).not.toBeInTheDocument();
+});
+
+it('opens the phone’s own page from a customer due today', async () => {
+  open('DEALER_ADMIN', { 'GET /dashboard/today': { ...today, customers: [{ ...today.customers[0], deviceId: 'dev-9' }] } });
+  fireEvent.click(await screen.findByText('Fahad Mustafa'));
+  expect(await screen.findByText('Went to /devices/dev-9')).toBeInTheDocument();
+});
+
+it('falls back to the customer page when the plan has no phone', async () => {
+  open();
+  fireEvent.click(await screen.findByText('Fahad Mustafa'));
+  expect(await screen.findByText('Went to /customers/cust-1')).toBeInTheDocument();
+});
+
+it('says how much work is unfinished on the pending work button', async () => {
+  open('DEALER_ADMIN', {
+    'GET /sale-drafts': { drafts: [], devices: [{ id: 'p1', brand: 'Tecno', model: 'Spark', customer: { name: 'A' } }, { id: 'p2', brand: 'Vivo', model: 'Y17', customer: { name: 'B' } }] },
+  });
+  expect(await screen.findByRole('button', { name: /Pending work.*2 tasks unfinished/ })).toBeInTheDocument();
+});
+
+it('translates the new home labels', () => {
+  for (const label of ['Late phones', 'Locked phones', 'Phones at a glance', '3 phones offline for 3+ days', '2 phones without reset protection', '2 tasks unfinished', 'Offline 3+ days']) {
+    expect(toRomanUrdu(label), label).not.toBe(label);
+    expect(toUrdu(label), label).not.toMatch(/[A-Za-z]{3,}/);
+  }
+});

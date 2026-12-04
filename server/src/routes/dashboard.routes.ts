@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { prisma } from '../db/prisma.js';
-import { repo, indexBy, dealerScope } from '../db/repositories/index.js';
+import { repo, indexBy, dealerScope, SILENT_AFTER_MS, SILENT_STATUSES } from '../db/repositories/index.js';
 import { Device, InstallmentPlan, Customer, Installment } from '../types/index.js';
 import { getAuthUser, resolveDealerScope, requireShopTeam } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
@@ -104,14 +104,14 @@ dashboardRouter.get(
       prisma.installment.groupBy({ by: ['status'], where: { ...liveInstallments, dueDate: scheduledDate }, _count: { _all: true } }),
     ]);
     const noLockDevices = await prisma.device.count({ where: { ...where, noLock: true, status: { not: 'REMOVED' } } });
-    const silentCutoff = new Date(now.getTime() - 72 * 3_600_000);
+    const silentCutoff = new Date(now.getTime() - SILENT_AFTER_MS);
     const [tamperAlertDevices, silentDevices, frpRefusedDevices, dealerPolicy] = await Promise.all([
       prisma.device.count({ where: { ...where, tamperDetectedAt: { not: null }, status: { not: 'REMOVED' } } }),
       prisma.device.count({
         where: {
           ...where,
           noLock: false,
-          status: { in: ['ACTIVE', 'OVERDUE', 'LOCK_PENDING', 'LOCKED', 'UNLOCK_PENDING'] },
+          status: { in: SILENT_STATUSES },
           OR: [
             { lastCheckInAt: { lt: silentCutoff } },
             { lastCheckInAt: null, lastSeen: { lt: silentCutoff } },
