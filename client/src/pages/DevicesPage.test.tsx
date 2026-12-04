@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 import { DevicesPage } from './DevicesPage.js';
-import { mockApi, renderPage, fill, fail, paged } from '../test/harness.js';
+import { mockApi, renderPage, fail, paged } from '../test/harness.js';
 import type { UserRole } from '../types/index.js';
 
 /**
- * The phones list: quick lock, unlock and payment from a row.
+ * The phones list: one row per phone, and the row is the way into that phone's
+ * page. No action is taken from the list itself.
  */
 
 const OVERDUE = {
@@ -19,8 +20,10 @@ const OVERDUE = {
   customerName: 'Muhammad Aslam',
   customerPhone: '0300-1234567',
   monthlyAmount: 6750,
+  remainingBalance: 27000,
   nextDueDate: '2026-10-01',
   installmentStatus: 'OVERDUE',
+  overdueCount: 2,
   status: 'OVERDUE',
   isOnline: true,
 };
@@ -32,6 +35,7 @@ const LOCKED = {
   brand: 'Infinix',
   model: 'Hot 40',
   customerName: 'Sana Tariq',
+  overdueCount: 3,
   status: 'LOCKED',
 };
 
@@ -42,145 +46,105 @@ const NO_LOCK = {
   brand: 'Apple',
   model: 'iPhone 13',
   customerName: 'Bilal Ahmed',
-  status: 'ACTIVE',
+  status: 'PENDING',
   installmentStatus: 'PENDING',
+  overdueCount: 0,
   noLock: true,
+};
+
+const RELEASED = {
+  ...OVERDUE,
+  id: 'dev-4',
+  customerId: 'cust-4',
+  brand: 'Tecno',
+  model: 'Spark 20',
+  customerName: 'Ayesha Khan',
+  status: 'INACTIVE',
+  remainingBalance: 0,
+  nextDueDate: null,
+  overdueCount: 0,
 };
 
 function open(role: UserRole, routes: Record<string, unknown> = {}, path = '/devices') {
   const api = mockApi({
     role,
-    routes: { 'GET /devices': paged([OVERDUE, LOCKED, NO_LOCK]), ...routes },
+    routes: { 'GET /devices': paged([OVERDUE, LOCKED, NO_LOCK, RELEASED]), ...routes },
   });
   renderPage(<DevicesPage />, { path });
   return api;
 }
 
-const row = (text: string) => within(screen.getByText(text).closest('tr') as HTMLElement);
+const row = (id: string) => within(screen.getByTestId(`device-row-${id}`));
 
 beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('locking and unlocking from the list', () => {
-  it('names the phone and its customer before locking, then sends the reason', async () => {
-    const api = open('DEALER_ADMIN', { 'POST /devices/dev-1/lock': { message: 'Lock command sent.' } });
-    await screen.findByText('Samsung Galaxy A15');
-
-    fireEvent.click(row('Samsung Galaxy A15').getByTitle('Restricted Lock Device'));
-
-    const warning = screen.getByText(/into restricted mode/);
-    expect(warning).toHaveTextContent('Samsung Galaxy A15');
-    expect(warning).toHaveTextContent('Customer: Muhammad Aslam');
-    expect(screen.getByText(/Emergency call access will remain preserved/)).toBeInTheDocument();
-    expect(api.to('POST /devices/dev-1/lock')).toHaveLength(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Lock Device' }));
-
-    expect(await screen.findByText('Lock command sent.')).toBeInTheDocument();
-    expect(api.to('POST /devices/dev-1/lock')[0].body).toEqual({
-      reason: 'Installment overdue for Samsung Galaxy A15',
-    });
-    // The other phones were not touched.
-    expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(1);
-  });
-
-  it('locks nothing on cancel', async () => {
-    const api = open('DEALER_ADMIN');
-    await screen.findByText('Samsung Galaxy A15');
-
-    fireEvent.click(row('Samsung Galaxy A15').getByTitle('Restricted Lock Device'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(screen.queryByText('Lock Device?')).not.toBeInTheDocument();
-    expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
-  });
-
-  it('keeps the dialog open with the server’s reason when a lock is refused', async () => {
-    open('DEALER_ADMIN', { 'POST /devices/dev-1/lock': fail(409, 'The financing agreement has not been signed.') });
-    await screen.findByText('Samsung Galaxy A15');
-
-    fireEvent.click(row('Samsung Galaxy A15').getByTitle('Restricted Lock Device'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Lock Device' }));
-
-    expect(await screen.findByText('The financing agreement has not been signed.')).toBeInTheDocument();
-    expect(screen.getByText('Lock Device?')).toBeInTheDocument();
-  });
-
-  it('offers unlock, not lock, on a locked phone', async () => {
-    const api = open('DEALER_ADMIN', { 'POST /devices/dev-2/unlock': { message: 'Unlock command sent.' } });
-    await screen.findByText('Infinix Hot 40');
-
-    expect(row('Infinix Hot 40').queryByTitle('Restricted Lock Device')).not.toBeInTheDocument();
-    fireEvent.click(row('Infinix Hot 40').getByTitle('Unlock Device'));
-    expect(screen.getByText(/Restore full access for/)).toHaveTextContent('Infinix Hot 40');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Unlock' }));
-
-    expect(await screen.findByText('Unlock command sent.')).toBeInTheDocument();
-    expect(api.to('POST /devices/dev-2/unlock')[0].body).toEqual({ reason: 'Payment confirmed for Infinix Hot 40' });
-  });
-
-  it('offers neither on a phone sold without a lock', async () => {
+describe('reading the list', () => {
+  it('shows who, which phone, its status, next payment and what is still owed', async () => {
     open('DEALER_ADMIN');
-    await screen.findByText('Apple iPhone 13');
+    await screen.findByText('Muhammad Aslam');
 
-    expect(row('Apple iPhone 13').getByText('NO LOCK')).toBeInTheDocument();
-    expect(row('Apple iPhone 13').queryByTitle('Restricted Lock Device')).not.toBeInTheDocument();
-    expect(row('Apple iPhone 13').queryByTitle('Unlock Device')).not.toBeInTheDocument();
+    const first = row('dev-1');
+    expect(first.getByText('Samsung Galaxy A15')).toBeInTheDocument();
+    expect(first.getByText(/4901542••••7518/)).toBeInTheDocument();
+    expect(first.getByTestId('device-status')).toHaveTextContent('Late');
+    expect(first.getByText('2 installments late')).toBeInTheDocument();
+    expect(first.getByText('Rs 27,000')).toBeInTheDocument();
+
+    expect(row('dev-2').getByTestId('device-status')).toHaveTextContent('Locked');
+    expect(row('dev-3').getByTestId('device-status')).toHaveTextContent('Active (no lock)');
+    expect(row('dev-4').getByTestId('device-status')).toHaveTextContent('Released');
+    expect(row('dev-4').getByText('All paid')).toBeInTheDocument();
+  });
+
+  it('has no lock, unlock or payment buttons on the rows', async () => {
+    open('DEALER_ADMIN');
+    await screen.findByText('Muhammad Aslam');
+
+    const list = within(screen.getByRole('list', { name: 'Phones' }));
+    expect(list.queryAllByRole('button')).toHaveLength(0);
   });
 });
 
-describe('quick payment from the list', () => {
-  it('starts from the monthly installment and credits the right customer', async () => {
-    const api = open('DEALER_STAFF', { 'POST /payments': { message: 'Rs. 6,750 received.' } });
-    await screen.findByText('Samsung Galaxy A15');
-
-    fireEvent.click(row('Samsung Galaxy A15').getByTitle('Record Installment Payment'));
-
-    expect(screen.getByText('Muhammad Aslam — Samsung Galaxy A15')).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton')).toHaveValue(6750);
-    fill(screen.getByRole('spinbutton'), '7000');
-    fireEvent.change(screen.getByDisplayValue('JazzCash'), { target: { value: 'CASH' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Record & Verify Payment' }));
-
-    expect(await screen.findByText('Rs. 6,750 received.')).toBeInTheDocument();
-    expect(api.to('POST /payments')[0].body).toMatchObject({
-      dealerId: 'dealer-1',
-      customerId: 'cust-1',
-      amount: 7000,
-      paymentMethod: 'CASH',
-      autoVerify: true,
-    });
-  });
-});
-
-describe('who sees which controls', () => {
-  it('lets staff take a payment and add a sale, but not lock or unlock', async () => {
+describe('opening a phone', () => {
+  it('opens the phone’s own page when its row is tapped', async () => {
     open('DEALER_STAFF');
-    await screen.findByText('Samsung Galaxy A15');
+    await screen.findByText('Muhammad Aslam');
 
-    expect(screen.getByRole('button', { name: /Add Financed Device/ })).toBeInTheDocument();
-    expect(screen.getAllByTitle('Record Installment Payment')).toHaveLength(3);
-    expect(screen.queryByTitle('Restricted Lock Device')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Unlock Device')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('device-row-dev-2'));
+
+    expect(await screen.findByText('Went to /devices/dev-2')).toBeInTheDocument();
   });
 
-  it('lets a customer look and nothing else', async () => {
+  it('makes every row a link to that phone', async () => {
+    open('DEALER_ADMIN');
+    await screen.findByText('Muhammad Aslam');
+
+    for (const id of ['dev-1', 'dev-2', 'dev-3', 'dev-4']) {
+      expect(screen.getByTestId(`device-row-${id}`)).toHaveAttribute('href', `/devices/${id}`);
+    }
+  });
+
+  it('lets a customer open their own phone, and change nothing', async () => {
     const api = open('CUSTOMER', { 'GET /devices': paged([LOCKED]) });
-    await screen.findByText('Infinix Hot 40');
+    await screen.findByText('Sana Tariq');
 
-    // Only what the server returned for them is listed.
-    expect(screen.getAllByRole('row')).toHaveLength(2); // header + their one phone
-    expect(screen.queryByText('Samsung Galaxy A15')).not.toBeInTheDocument();
-
+    expect(screen.queryByText('Muhammad Aslam')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add Financed Device/ })).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Record Installment Payment')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Restricted Lock Device')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Unlock Device')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('View Full Device 360 Detail'));
+    fireEvent.click(screen.getByTestId('device-row-dev-2'));
     expect(await screen.findByText('Went to /devices/dev-2')).toBeInTheDocument();
     expect(api.calls.every((c) => c.method === 'GET')).toBe(true);
+  });
+});
+
+describe('adding a sale', () => {
+  it('lets staff add a sale', async () => {
+    open('DEALER_STAFF');
+    await screen.findByText('Muhammad Aslam');
+
+    expect(screen.getByRole('button', { name: /Add Financed Device/ })).toBeInTheDocument();
   });
 
   it('does not offer a customer with no phones a way to register a sale', async () => {
@@ -203,14 +167,28 @@ describe('who sees which controls', () => {
 });
 
 describe('finding phones', () => {
-  it('asks the server for the chosen status', async () => {
+  it('asks the server for the chosen status, named in plain words', async () => {
     const api = open('DEALER_ADMIN');
-    await screen.findByText('Samsung Galaxy A15');
+    await screen.findByText('Muhammad Aslam');
 
-    fireEvent.click(screen.getByRole('button', { name: 'LOCKED' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Late' }));
+    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('status')).toBe('OVERDUE'));
+    expect(screen.getByRole('button', { name: 'Late' })).toHaveAttribute('aria-pressed', 'true');
 
-    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('status')).toBe('LOCKED'));
+    fireEvent.click(screen.getByRole('button', { name: 'Released' }));
+    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('status')).toBe('INACTIVE'));
     expect(api.to('GET /devices').at(-1)?.query.get('dealerId')).toBe('dealer-1');
+  });
+
+  it('searches by name, model or IMEI', async () => {
+    const api = open('DEALER_ADMIN');
+    await screen.findByText('Muhammad Aslam');
+
+    const box = screen.getByRole('searchbox', { name: 'Search phones' });
+    fireEvent.change(box, { target: { value: 'Aslam' } });
+    fireEvent.submit(box.closest('form')!);
+
+    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('search')).toBe('Aslam'));
   });
 
   it('opens on the tamper filter when linked from the dashboard', async () => {
@@ -235,5 +213,44 @@ describe('finding phones', () => {
     open('DEALER_ADMIN', { 'GET /devices': fail(500, 'Database is unavailable.') });
 
     expect(await screen.findByText('Database is unavailable.')).toBeInTheDocument();
+  });
+});
+
+describe('returned phones', () => {
+  it('are shown only under their own filter', async () => {
+    const api = open('DEALER_ADMIN');
+    await screen.findByText('Muhammad Aslam');
+
+    // The normal list does not ask for closed registrations.
+    expect(api.to('GET /devices').at(-1)?.query.get('closed')).toBeNull();
+
+    api.on('GET /devices', paged([{ ...OVERDUE, status: 'INACTIVE', retiredAt: '2026-11-20T10:00:00Z' }]));
+    fireEvent.click(screen.getByRole('button', { name: 'Returned' }));
+
+    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('closed')).toBe('true'));
+    expect(api.to('GET /devices').at(-1)?.query.get('status')).toBeNull();
+    await waitFor(() => expect(row('dev-1').getByTestId('device-status')).toHaveTextContent('Returned'));
+  });
+});
+
+describe('opened from the home page', () => {
+  it('starts on the status the tile counted', async () => {
+    const api = open('DEALER_ADMIN', {}, '/devices?status=LOCKED');
+    await screen.findByText('Muhammad Aslam');
+
+    expect(api.to('GET /devices')[0].query.get('status')).toBe('LOCKED');
+    expect(screen.getByRole('button', { name: 'Locked' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('starts on the offline filter, which can be switched off', async () => {
+    const api = open('DEALER_ADMIN', {}, '/devices?silent=true');
+    await screen.findByText('Muhammad Aslam');
+
+    expect(api.to('GET /devices')[0].query.get('silent')).toBe('true');
+    const chip = screen.getByRole('button', { name: 'Offline 3+ days' });
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(chip);
+    await waitFor(() => expect(api.to('GET /devices').at(-1)?.query.get('silent')).toBeNull());
   });
 });

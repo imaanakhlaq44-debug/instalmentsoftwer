@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 import { DeviceDetailPage } from './DeviceDetailPage.js';
-import { mockApi, renderPage, fill, fail } from '../test/harness.js';
+import { mockApi, renderPage, fill, fail, paged } from '../test/harness.js';
 import type { UserRole } from '../types/index.js';
 
 /**
@@ -29,6 +29,8 @@ const DEVICE = {
   lastCheckInAt: new Date(Date.now() - 5 * 60_000).toISOString(),
   customer: { name: 'Muhammad Aslam', phone: '0300-1234567', cnic: '35202-*******-1' },
   plan: {
+    id: 'plan-1',
+    status: 'ACTIVE',
     totalAmount: 54000,
     downPayment: 13500,
     monthlyInstallment: 6750,
@@ -52,6 +54,7 @@ function open(role: UserRole, device: Record<string, unknown> = {}, routes: Reco
     routes: {
       'GET /devices/dev-1': { ...DEVICE, ...device },
       'GET /contracts/device/dev-1': SIGNED_CONTRACT,
+      'GET /payments': paged([]),
       ...routes,
     },
   });
@@ -72,30 +75,30 @@ describe('locking a phone', () => {
     const api = open('DEALER_ADMIN', {}, { 'POST /devices/dev-1/lock': { message: 'Lock command sent to Samsung Galaxy A15.' } });
     await loaded();
 
-    fireEvent.click(button('LOCK DEVICE'));
+    fireEvent.click(button('Lock phone'));
 
     // Nothing is sent by opening the dialog.
-    expect(screen.getByText('Lock Device?')).toBeInTheDocument();
+    expect(screen.getByText('Lock this phone?')).toBeInTheDocument();
     expect(api.to('POST /devices/dev-1/lock')).toHaveLength(0);
 
     fill(screen.getByDisplayValue('Installment overdue per financing policy'), 'Two installments overdue, customer not answering');
-    fireEvent.click(button('Confirm Lock'));
+    fireEvent.click(button('Yes, lock phone'));
 
     expect(await screen.findByText('Lock command sent to Samsung Galaxy A15.')).toBeInTheDocument();
     expect(api.to('POST /devices/dev-1/lock')[0].body).toEqual({
       reason: 'Two installments overdue, customer not answering',
     });
-    expect(screen.queryByText('Lock Device?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lock this phone?')).not.toBeInTheDocument();
   });
 
   it('locks nothing when the owner cancels', async () => {
     const api = open('DEALER_ADMIN');
     await loaded();
 
-    fireEvent.click(button('LOCK DEVICE'));
+    fireEvent.click(button('Lock phone'));
     fireEvent.click(button('Cancel'));
 
-    expect(screen.queryByText('Lock Device?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lock this phone?')).not.toBeInTheDocument();
     expect(api.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
   });
 
@@ -104,13 +107,13 @@ describe('locking a phone', () => {
     open('DEALER_ADMIN', {}, { 'POST /devices/dev-1/lock': fail(409, refusal) });
     await loaded();
 
-    fireEvent.click(button('LOCK DEVICE'));
-    fireEvent.click(button('Confirm Lock'));
+    fireEvent.click(button('Lock phone'));
+    fireEvent.click(button('Yes, lock phone'));
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
     // The dialog stays so the owner can read it and try again.
-    expect(screen.getByText('Lock Device?')).toBeInTheDocument();
-    await waitFor(() => expect(button('Confirm Lock')).toBeEnabled());
+    expect(screen.getByText('Lock this phone?')).toBeInTheDocument();
+    await waitFor(() => expect(button('Yes, lock phone')).toBeEnabled());
   });
 
   it('warns beside the plan when the agreement is not signed', async () => {
@@ -139,10 +142,10 @@ describe('unlocking a phone', () => {
     const api = open('DEALER_ADMIN', { status: 'LOCKED' }, { 'POST /devices/dev-1/unlock': { message: 'Unlock command sent.' } });
     await loaded();
 
-    noButton('LOCK DEVICE');
-    fireEvent.click(button('UNLOCK DEVICE'));
-    expect(screen.getByText('Authorize Device Unlock')).toBeInTheDocument();
-    fireEvent.click(button('Confirm Unlock'));
+    noButton('Lock phone');
+    fireEvent.click(button('Unlock phone'));
+    expect(screen.getByText('Unlock this phone?')).toBeInTheDocument();
+    fireEvent.click(button('Yes, unlock phone'));
 
     expect(await screen.findByText('Unlock command sent.')).toBeInTheDocument();
     expect(api.to('POST /devices/dev-1/unlock')[0].body).toEqual({ reason: 'Payment verified in full' });
@@ -152,8 +155,8 @@ describe('unlocking a phone', () => {
     open('DEALER_ADMIN', { status: 'LOCK_PENDING' });
     await loaded();
 
-    expect(button('UNLOCK DEVICE')).toBeInTheDocument();
-    noButton('LOCK DEVICE');
+    expect(button('Unlock phone')).toBeInTheDocument();
+    noButton('Lock phone');
   });
 });
 
@@ -187,7 +190,7 @@ describe('releasing a phone', () => {
     fireEvent.click(button('Release phone'));
 
     expect(screen.getByText('Release this phone')).toBeInTheDocument();
-    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
+    expect(screen.getByText(/This cannot be undone. To manage the phone again/)).toBeInTheDocument();
     // Two "Release phone" buttons now: the one on the page and the one that confirms.
     const confirm = screen.getAllByRole('button', { name: 'Release phone' }).at(-1)!;
     expect(confirm).toBeDisabled();
@@ -218,10 +221,10 @@ describe('releasing a phone', () => {
     open('DEALER_ADMIN', { status: 'INACTIVE' });
     await loaded();
 
-    expect(screen.getByText('RELEASED')).toBeInTheDocument();
+    expect(screen.getByTestId('device-status')).toHaveTextContent('Released');
     expect(screen.getByText('Released: this phone belongs to the customer')).toBeInTheDocument();
-    noButton('LOCK DEVICE');
-    noButton('UNLOCK DEVICE');
+    noButton('Lock phone');
+    noButton('Unlock phone');
     noButton('Release phone');
     noButton('Re-enroll');
   });
@@ -232,10 +235,10 @@ describe('a phone sold without a lock', () => {
     open('DEALER_ADMIN', { noLock: true, status: 'ACTIVE' });
     await loaded();
 
-    expect(screen.getByText('NO LOCK')).toBeInTheDocument();
+    expect(screen.getByTestId('device-status')).toHaveTextContent('Active (no lock)');
     expect(screen.getByText('Sold without a lock')).toBeInTheDocument();
-    noButton('LOCK DEVICE');
-    noButton('UNLOCK DEVICE');
+    noButton('Lock phone');
+    noButton('Unlock phone');
     noButton('Re-enroll');
     noButton('Find this phone');
   });
@@ -296,14 +299,14 @@ describe('who sees which controls', () => {
     const api = open('DEALER_STAFF', {}, { 'POST /devices/dev-1/message': { success: true } });
     await loaded();
 
-    noButton('LOCK DEVICE');
-    noButton('UNLOCK DEVICE');
+    noButton('Lock phone');
+    noButton('Unlock phone');
     noButton('Release phone');
     noButton('Re-enroll');
     noButton(/Edit Device/);
     noButton('Find this phone');
 
-    fireEvent.click(button(/Send Message/));
+    fireEvent.click(button(/Send message/));
     fireEvent.click(button(/Send to Device/));
 
     expect(await screen.findByText('Push alert sent to device')).toBeInTheDocument();
@@ -317,8 +320,8 @@ describe('who sees which controls', () => {
     open('DEALER_STAFF', { status: 'LOCKED' });
     await loaded();
 
-    expect(screen.getByText('LOCKED')).toBeInTheDocument();
-    noButton('UNLOCK DEVICE');
+    expect(screen.getByTestId('device-status')).toHaveTextContent('Locked');
+    noButton('Unlock phone');
   });
 
   it('shows a customer their own phone and plan, with no controls at all', async () => {
@@ -327,19 +330,19 @@ describe('who sees which controls', () => {
 
     // What they owe is theirs to see.
     expect(screen.getByText('2 of 6 Months Paid')).toBeInTheDocument();
-    expect(screen.getByText('Rs. 27,000')).toBeInTheDocument();
+    expect(screen.getAllByText('Rs 27,000').length).toBeGreaterThan(0);
     expect(await screen.findByText(/Signed by Muhammad Aslam/)).toBeInTheDocument();
 
-    noButton('LOCK DEVICE');
-    noButton('UNLOCK DEVICE');
+    noButton('Lock phone');
+    noButton('Unlock phone');
     noButton('Release phone');
     noButton('Re-enroll');
     noButton(/Edit Device/);
-    noButton(/Send Message/);
+    noButton(/Send message/);
     noButton('Find this phone');
     // Only the phone in the address bar was asked for.
     expect(api.calls.every((c) => c.method === 'GET')).toBe(true);
-    expect(api.calls.map((c) => c.path).sort()).toEqual(['/contracts/device/dev-1', '/devices/dev-1']);
+    expect(api.calls.map((c) => c.path).sort()).toEqual(['/contracts/device/dev-1', '/devices/dev-1', '/payments']);
   });
 
   it('shows a customer nothing of a phone the server will not give them', async () => {
@@ -354,7 +357,7 @@ describe('who sees which controls', () => {
     open('DEALER_ADMIN');
     await loaded();
 
-    for (const name of ['LOCK DEVICE', 'Release phone', 'Re-enroll', /Edit Device/, /Send Message/, 'Find this phone']) {
+    for (const name of ['Lock phone', 'Release phone', 'Re-enroll', /Edit Device/, /Send message/, 'Find this phone']) {
       expect(button(name)).toBeInTheDocument();
     }
   });
@@ -364,5 +367,242 @@ describe('who sees which controls', () => {
     await loaded();
 
     expect(screen.getByTitle('Device is offline and cannot be rebooted')).toBeDisabled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The redesigned page: summary first, then the actions, the same on every phone.
+// ---------------------------------------------------------------------------
+
+const INSTALLMENTS = [
+  { id: 'inst-1', installmentNumber: 1, amountDue: 6750, amountPaid: 6750, dueDate: '2026-08-01', graceDate: '2026-08-04', status: 'PAID' },
+  { id: 'inst-2', installmentNumber: 2, amountDue: 6750, amountPaid: 0, lateFee: 250, lateFeePaid: 0, dueDate: '2026-09-01', graceDate: '2026-09-04', status: 'OVERDUE' },
+  { id: 'inst-3', installmentNumber: 3, amountDue: 6750, amountPaid: 0, dueDate: '2099-10-01', graceDate: '2099-10-04', status: 'PENDING' },
+];
+
+describe('the layout', () => {
+  it('puts the summary and the labelled actions above the plan, each with a line saying what it does', async () => {
+    open('DEALER_ADMIN', { installments: INSTALLMENTS });
+    await loaded();
+
+    const actions = screen.getByRole('region', { name: 'What do you want to do?' });
+    const plan = screen.getByRole('region', { name: /Installment Plan Details/ });
+    // The actions come first in the page, not at the bottom.
+    expect(actions.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    for (const [name, help] of [
+      ['Record payment', /Write down the money you received/],
+      ['Lock phone', /Emergency calls still work/],
+      ['Give extra time', /installment #2 later/],
+      ['Release phone', /This cannot be undone/],
+      ['Send message', /notice on the customer's phone/],
+    ] as const) {
+      expect(within(actions).getByRole('button', { name })).toBeInTheDocument();
+      expect(within(actions).getByText(help)).toBeInTheDocument();
+    }
+
+    // The summary: customer, what is owed, and how late.
+    const summary = screen.getByRole('region', { name: 'Phone summary' });
+    expect(within(summary).getByText('Muhammad Aslam')).toBeInTheDocument();
+    expect(within(summary).getByText('Rs 27,000')).toBeInTheDocument();
+    expect(within(summary).getByTestId('late-count')).toHaveTextContent('1');
+    expect(within(summary).getByTestId('device-status')).toHaveTextContent('Late');
+  });
+
+  it('says in plain words whether the phone is locked', async () => {
+    open('DEALER_ADMIN', { status: 'LOCKED', lockReason: 'Two months unpaid' });
+    await loaded();
+
+    expect(screen.getByTestId('lock-state')).toHaveTextContent('Locked');
+    expect(screen.getByText('Two months unpaid')).toBeInTheDocument();
+  });
+
+  it('says a lock still on its way applies when the phone connects', async () => {
+    open('DEALER_ADMIN', { status: 'LOCK_PENDING' });
+    await loaded();
+
+    expect(screen.getByTestId('lock-state')).toHaveTextContent('Lock on its way');
+  });
+
+  it('lists the payments taken on this phone’s plan', async () => {
+    const api = open('DEALER_STAFF', {}, {
+      'GET /payments': paged([
+        { id: 'pay-1', amount: 6750, paymentMethod: 'JAZZCASH', status: 'VERIFIED', receiptNumber: 'RCPT-0001', createdAt: '2026-08-02T10:00:00Z' },
+      ]),
+    });
+    await loaded();
+
+    const section = screen.getByRole('region', { name: /Payments received/ });
+    expect(await within(section).findByText('Rs 6,750')).toBeInTheDocument();
+    expect(within(section).getByText('JazzCash')).toBeInTheDocument();
+    expect(api.to('GET /payments')[0].query.get('planId')).toBe('plan-1');
+  });
+
+  it('offers the setup QR on a phone that was never connected', async () => {
+    open('DEALER_STAFF', { status: 'PENDING' });
+    await loaded();
+
+    expect(screen.getByTestId('lock-state')).toHaveTextContent('Setup not finished');
+    fireEvent.click(button('Show setup QR'));
+    expect(await screen.findByText('Went to /enrollment?device=dev-1')).toBeInTheDocument();
+  });
+
+  it('shows a customer no actions at all', async () => {
+    open('CUSTOMER');
+    await loaded();
+
+    expect(screen.queryByRole('region', { name: 'What do you want to do?' })).not.toBeInTheDocument();
+    noButton('Record payment');
+    noButton('Give extra time');
+  });
+});
+
+describe('recording a payment', () => {
+  it('starts from what is due now and credits this phone’s plan', async () => {
+    const api = open('DEALER_STAFF', { installments: INSTALLMENTS }, {
+      'POST /payments': { message: 'Rs 7,000 received.' },
+    });
+    await loaded();
+
+    fireEvent.click(button('Record payment'));
+
+    const sheet = screen.getByRole('dialog');
+    // The late installment plus its late fee; the one due in the future is not counted.
+    expect(within(sheet).getByLabelText('Amount (Rs)')).toHaveValue(7000);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Record payment' }));
+
+    expect(await screen.findByText('Rs 7,000 received.')).toBeInTheDocument();
+    expect(api.to('POST /payments')[0].body).toMatchObject({
+      customerId: 'cust-1',
+      planId: 'plan-1',
+      amount: 7000,
+      paymentMethod: 'CASH',
+      autoVerify: true,
+    });
+    // The page reads the phone again, so the new balance shows.
+    await waitFor(() => expect(api.to('GET /devices/dev-1').length).toBeGreaterThan(1));
+  });
+
+  it('asks for the transaction ID of a JazzCash payment before sending', async () => {
+    const api = open('DEALER_STAFF', { installments: INSTALLMENTS });
+    await loaded();
+
+    fireEvent.click(button('Record payment'));
+    const sheet = within(screen.getByRole('dialog'));
+    fireEvent.click(sheet.getByRole('radio', { name: 'JazzCash' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Record payment' }));
+
+    expect(await sheet.findByText('Enter the transaction ID.')).toBeInTheDocument();
+    expect(api.to('POST /payments')).toHaveLength(0);
+  });
+
+  it('is not offered on a released phone or a finished plan', async () => {
+    open('DEALER_ADMIN', { status: 'INACTIVE', plan: { ...DEVICE.plan, status: 'COMPLETED' } });
+    await loaded();
+
+    noButton('Record payment');
+    noButton('Give extra time');
+  });
+});
+
+describe('giving extra time', () => {
+  it('moves the grace date of the oldest unpaid installment, with a reason', async () => {
+    const api = open('DEALER_ADMIN', { installments: INSTALLMENTS }, {
+      'POST /installments/inst-2/extend-grace': { unlockQueued: false },
+    });
+    await loaded();
+
+    fireEvent.click(button('Give extra time'));
+
+    const dialog = within(screen.getByRole('dialog', { name: /Qist #2/ }));
+    fill(dialog.getByLabelText('Nayi mohlat ki tareekh'), '2099-12-31');
+    fill(dialog.getByLabelText('Reason (required)'), 'Customer will pay on Friday');
+    fireEvent.click(dialog.getByRole('button', { name: 'Muhlat save karein' }));
+
+    expect(await screen.findByText('Muhlat barha di gayi.')).toBeInTheDocument();
+    expect(api.to('POST /installments/inst-2/extend-grace')[0].body).toEqual({
+      graceDate: '2099-12-31',
+      reason: 'Customer will pay on Friday',
+    });
+  });
+
+  it('is for the shop owner only', async () => {
+    open('DEALER_STAFF', { installments: INSTALLMENTS });
+    await loaded();
+
+    expect(button('Record payment')).toBeInTheDocument();
+    noButton('Give extra time');
+  });
+});
+
+describe('a phone the customer gave back', () => {
+  it('is removed from the list only after a reason and the IMEI’s last 4 digits', async () => {
+    const api = open('DEALER_ADMIN', { imei: '490154203237518' }, {
+      'POST /devices/dev-1/close-registration': { outstandingAtClose: 27000 },
+    });
+    await loaded();
+
+    fireEvent.click(button('Phone returned – remove'));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove this phone?' }));
+    expect(dialog.getByText(/Nothing is deleted/)).toBeInTheDocument();
+    expect(dialog.getByTestId('return-balance')).toHaveTextContent('Rs 27,000');
+
+    const confirm = dialog.getByRole('button', { name: 'Yes, remove phone' });
+    expect(confirm).toBeDisabled();
+    fill(dialog.getByLabelText('Reason'), 'Customer returned the phone');
+    expect(confirm).toBeDisabled();
+    fill(dialog.getByLabelText('Type the last 4 digits of the IMEI to confirm'), '7518');
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+
+    expect(await screen.findByText('Went to /devices')).toBeInTheDocument();
+    expect(api.to('POST /devices/dev-1/close-registration')[0].body).toEqual({
+      reason: 'Customer returned the phone',
+      confirmImeiLast4: '7518',
+    });
+  });
+
+  it('keeps the dialog open with the server’s reason when the digits are wrong', async () => {
+    open('DEALER_ADMIN', {}, {
+      'POST /devices/dev-1/close-registration': fail(400, "The last 4 digits do not match this phone's IMEI."),
+    });
+    await loaded();
+
+    fireEvent.click(button('Phone returned – remove'));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove this phone?' }));
+    fill(dialog.getByLabelText('Reason'), 'Customer returned the phone');
+    fill(dialog.getByLabelText('Type the last 4 digits of the IMEI to confirm'), '0000');
+    fireEvent.click(dialog.getByRole('button', { name: 'Yes, remove phone' }));
+
+    expect(await screen.findByText("The last 4 digits do not match this phone's IMEI.")).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Remove this phone?' })).toBeInTheDocument();
+  });
+
+  it('removes nothing on cancel', async () => {
+    const api = open('DEALER_ADMIN');
+    await loaded();
+
+    fireEvent.click(button('Phone returned – remove'));
+    fireEvent.click(button('Cancel'));
+
+    expect(screen.queryByRole('dialog', { name: 'Remove this phone?' })).not.toBeInTheDocument();
+    expect(api.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+  });
+
+  it('is for the shop owner only', async () => {
+    open('DEALER_STAFF');
+    await loaded();
+
+    noButton('Phone returned – remove');
+  });
+
+  it('shows a removed phone as history, with nothing left to do', async () => {
+    open('DEALER_ADMIN', { status: 'INACTIVE', retiredAt: '2026-11-20T10:00:00Z' });
+    await loaded();
+
+    expect(screen.getByText('Returned: removed from the list')).toBeInTheDocument();
+    expect(screen.getByTestId('device-status')).toHaveTextContent('Returned');
+    expect(screen.queryByRole('region', { name: 'What do you want to do?' })).not.toBeInTheDocument();
   });
 });
