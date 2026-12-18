@@ -1,30 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { checkPhoneSupport } from './phoneSupport.js';
+import { androidGroup, checkPhoneSupport, type AndroidVersion } from './phoneSupport.js';
+import { PHONE_BRANDS } from './brands.js';
 
-describe('checkPhoneSupport', () => {
-  it('supports a modern Samsung fully', () => {
-    expect(checkPhoneSupport({ brand: 'Samsung', android: '11+', playStore: true }).level).toBe('full');
+describe('counter enrollment check', () => {
+  const versions: AndroidVersion[] = ['unknown', '8-10', '11-13', '14', '15', '16', '17+'];
+  it.each(versions)('never promises lock support on Android %s', android => {
+    for (const { value: brand } of PHONE_BRANDS) {
+      const input = { brand, android, playStore: true };
+      expect(checkPhoneSupport(input).level).toBe(brand === 'Apple' ? 'none' : 'unverified');
+      expect(checkPhoneSupport({ ...input, playProtectBlocked: true }).level).toBe('none');
+    }
   });
-
-  it('never supports an iPhone, whatever else is said', () => {
-    expect(checkPhoneSupport({ brand: 'Apple', android: '11+', playStore: true }).level).toBe('none');
+  it.each(['15', '16'] as const)('handles reported Infinix block on %s', android => {
+    const result = checkPhoneSupport({ brand: 'Infinix', android, playStore: true, playProtectBlocked: true });
+    expect(result.level).toBe('none');
+    expect(result.title).toContain('Play Protect');
   });
-
-  it('rules out a phone without Google Play, such as a newer Huawei', () => {
-    expect(checkPhoneSupport({ brand: 'Huawei', android: '11+', playStore: false }).level).toBe('none');
-  });
-
-  it('rules out Android 7 and older', () => {
+  it('retains unsupported handset checks', () => {
+    expect(checkPhoneSupport({ brand: 'Huawei', android: '14', playStore: false }).level).toBe('none');
     expect(checkPhoneSupport({ brand: 'Samsung', android: '7-', playStore: true }).level).toBe('none');
   });
+});
 
-  it('a 2019 Huawei with Play Store on Android 9 locks but has no reset protection', () => {
-    const r = checkPhoneSupport({ brand: 'Huawei', android: '8-10', playStore: true });
-    expect(r.level).toBe('partial');
-    expect(r.title).toMatch(/reset protection/);
-  });
-
-  it('asks for an Itel to be tested first', () => {
-    expect(checkPhoneSupport({ brand: 'Itel', android: '11+', playStore: true }).level).toBe('partial');
-  });
+it('keeps scanned Android versions distinct and handles unknown values', () => {
+  expect([NaN, 7, 8, 11, 14, 15, 16, 17].map(androidGroup))
+    .toEqual(['unknown', '7-', '8-10', '11-13', '14', '15', '16', '17+']);
 });

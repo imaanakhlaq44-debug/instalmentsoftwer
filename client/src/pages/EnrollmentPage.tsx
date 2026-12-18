@@ -1,3 +1,4 @@
+import { enrollmentWarning } from '../utils/phoneSupport.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -90,12 +91,12 @@ const STEPS = [
   {
     icon: ScanLine,
     title: 'Scan this QR',
-    body: 'The phone downloads the Almas SDM app, checks it, and joins your shop by itself.',
+    body: 'Android checks whether enrollment is allowed. Stop if Play Protect blocks the app.',
   },
   {
     icon: CheckCircle2,
     title: 'Finish setup with the customer',
-    body: 'The phone shows as Active on your dashboard. One lock is used for this phone.',
+    body: 'Confirm the dashboard shows Active before treating setup as complete.',
   },
 ];
 
@@ -233,7 +234,7 @@ export const EnrollmentPage: React.FC = () => {
           <p className="eyebrow">QR enrollment</p>
           <h1 className="mt-1 text-display text-ink-900">Connect a new phone</h1>
           <p className="mt-1 max-w-xl text-body text-ink-500">
-            Choose the phone the customer is buying, then scan its QR on the handset. Takes about 3 minutes.
+            {enrollmentWarning}
           </p>
         </div>
         <button type="button" className="btn-secondary self-start" onClick={() => navigate('/')}>

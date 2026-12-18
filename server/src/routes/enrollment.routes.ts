@@ -1,3 +1,4 @@
+import { provisioningIssues } from '../services/provisioningReadiness.js';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -66,7 +67,7 @@ enrollmentRouter.get(
     res.json({
       frpConfigured: scope ? frpAccountsCount > 0 : null,
       frpAccountsCount,
-      provisioningReady: Boolean(dpc.apkUrl && dpc.apkSignatureChecksum && dpc.serverUrl),
+      provisioningReady: provisioningIssues(dpc).length === 0,
     });
   })
 );

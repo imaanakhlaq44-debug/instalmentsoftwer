@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PHONE_BRANDS } from '../../utils/brands.js';
-import { checkPhoneSupport, AndroidVersion } from '../../utils/phoneSupport.js';
+import { checkPhoneSupport, AndroidVersion, androidGroup, enrollmentWarning } from '../../utils/phoneSupport.js';
 
 interface Props {
   onClose: () => void;
@@ -114,7 +114,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
     purchasePrice: 0,
     color: '',
     ramStorage: '',
-    android: '11+' as AndroidVersion,
+    android: 'unknown' as AndroidVersion,
     playStore: true,
     downPayment: 0,
     totalInstallments: 6,
@@ -636,7 +636,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                   setPhoneIntakeId(id); setScannedOsVersion(phone.osVersion);
                   setFormData(prev => ({ ...prev, brand, model: phone.model,
                     imei: phone.imeis?.[0] || '', serialNumber: phone.serialNumber || '',
-                    android: Number.isFinite(version) ? version >= 11 ? '11+' : version >= 8 ? '8-10' : '7-' : prev.android,
+                    android: androidGroup(version),
                   }));
                   setErrors(prev => { const next = { ...prev }; delete next.model; delete next.imei; return next; });
                   showToast('Phone details received. Review the IMEI and serial before registering.', 'success');
@@ -736,7 +736,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                     <legend className="field-label">Android version</legend>
                     <div className="flex flex-wrap gap-2">
                       {([
-                        ['11+', '11 or newer'],
+                        ['unknown', 'Unsure'], ['17+', '17+'], ['16', '16'], ['15', '15'], ['14', '14'], ['11-13', '11 - 13'],
                         ['8-10', '8 – 10'],
                         ['7-', '7 or older'],
                       ] as const).map(([value, label]) => (
@@ -778,15 +778,12 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                 <div
                   role="status"
                   className={`mt-4 rounded-md border-2 p-3 text-caption leading-relaxed ${
-                    support.level === 'full'
-                      ? 'border-positive-200 bg-positive-50 text-positive-700'
-                      : support.level === 'partial'
+                    support.level === 'unverified'
                         ? 'border-caution-200 bg-caution-50 text-caution-700'
                         : 'border-critical-200 bg-critical-50 text-critical-700'
                   }`}
                 >
                   <p className="font-extrabold">
-                    {support.level === 'full' ? '✓ ' : support.level === 'partial' ? '! ' : '✕ '}
                     {support.title}
                   </p>
                   <p className="mt-0.5">{support.detail}</p>
@@ -1034,6 +1031,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                   {!phoneIntakeId && !noLock && <div className="space-y-3">
                     <p className="font-bold">Scan this QR on the customer's phone</p>
                     {createdResult.qrImageDataUrl && <button type="button" className="mx-auto block rounded-lg bg-white p-2" onClick={() => setQrFull(true)} aria-label="Show QR full screen"><img className="mx-auto aspect-square w-56 max-w-full" src={createdResult.qrImageDataUrl} alt="QR code to scan on the new phone" /><span className="mt-2 flex items-center justify-center gap-1 text-caption"><Maximize2 className="h-3 w-3" /> Full screen</span></button>}
+                    <p className="text-caption text-caution-700">{enrollmentWarning}</p>
                     {createdResult.qrProvisioningReady === false && <p role="alert" className="text-caption text-critical-700">The app download is not set up on this server, so this QR cannot install the app yet.</p>}
                     <p className="text-caption">On the new or already-reset phone, scan from the Welcome screen and complete Android setup.</p>
                   </div>}

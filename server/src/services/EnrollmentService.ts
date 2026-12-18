@@ -1,3 +1,4 @@
+import { provisioningIssues } from './provisioningReadiness.js';
 import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
@@ -162,10 +163,7 @@ export class EnrollmentService {
       payload['android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM'] = dpc.apkSignatureChecksum;
     }
 
-    const missing: string[] = [];
-    if (!dpc.apkUrl) missing.push('DPC_APK_URL');
-    if (!dpc.apkSignatureChecksum) missing.push('DPC_APK_SIGNATURE_CHECKSUM');
-    if (!dpc.serverUrl) missing.push('DPC_SERVER_URL');
+    const issues = provisioningIssues(dpc);
 
     const payloadString = JSON.stringify(payload);
 
@@ -187,11 +185,8 @@ export class EnrollmentService {
         margin: 4,
         width: 1024,
       }),
-      provisioningReady: missing.length === 0,
-      warning: missing.length
-        ? `This QR cannot provision a factory-reset phone until ${missing.join(', ')} are configured on the server. ` +
-          'A handset that already has the DPC installed can still redeem the code.'
-        : undefined,
+      provisioningReady: issues.length === 0,
+      warning: issues.length ? 'Check DPC settings before setup. ' + issues.join('. ') + '.' : undefined,
     };
   }
 

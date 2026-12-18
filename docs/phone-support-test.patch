@@ -1,0 +1,37 @@
+diff --git a/client/src/components/modals/AddCustomerWizardModal.test.tsx b/client/src/components/modals/AddCustomerWizardModal.test.tsx
+index 032492e..6b59f43 100644
+--- a/client/src/components/modals/AddCustomerWizardModal.test.tsx
++++ b/client/src/components/modals/AddCustomerWizardModal.test.tsx
+@@ -253,6 +253,7 @@ describe('the sale form — a returning customer', () => {
+ describe('the sale form — phone support check', () => {
+-  it('says a current Android phone is fully supported', async () => {
++  it.each(['14', '15', '16'])('keeps Android %s unverified', async version => {
+     open();
+     await screen.findByText('Phone check');
+-    expect(screen.getByText(/Fully supported/)).toBeInTheDocument();
++    fireEvent.click(screen.getByRole('button', { name: version }));
++    expect(screen.getByText(/Device lock unverified/)).toBeInTheDocument();
+     expect(screen.queryByText(/No lock will be used/)).not.toBeInTheDocument();
+@@ -260,3 +261,3 @@ describe('the sale form — phone support check', () => {
+ 
+-  it('warns that Android 8–10 locks but has weak reset protection', async () => {
++  it('avoids promising lock support for Android 8-10', async () => {
+     open();
+@@ -265,3 +266,3 @@ describe('the sale form — phone support check', () => {
+ 
+-    expect(screen.getByText(/Lock works, reset protection does not/)).toBeInTheDocument();
++    expect(screen.getByText(/Device lock unverified/)).toBeInTheDocument();
+   });
+@@ -273,3 +274,3 @@ describe('the sale form — phone support check', () => {
+ 
+-    expect(screen.getByText(/No Google Play, so no lock/)).toBeInTheDocument();
++    expect(screen.getByText(/QR setup unavailable/)).toBeInTheDocument();
+     expect(screen.getByText(/No lock will be used and no QR is needed/)).toBeInTheDocument();
+@@ -284,5 +285,5 @@ describe('the sale form — phone support check', () => {
+ 
+-    expect(screen.getByText(/iPhone cannot be locked/)).toBeInTheDocument();
++    expect(screen.getByText(/^iPhone$/)).toBeInTheDocument();
+     // The Android questions no longer apply.
+-    expect(screen.getByRole('button', { name: '11 or newer' })).toBeDisabled();
++    expect(screen.getByRole('button', { name: '16' })).toBeDisabled();
+     expect(screen.getByText('Sold without a lock')).toBeInTheDocument();
