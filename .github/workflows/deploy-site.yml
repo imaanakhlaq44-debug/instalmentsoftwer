@@ -95,12 +95,22 @@ jobs:
         run: npm run --prefix tools build
 
       # Only approved, consented, non-withdrawn feedback comes back from this
-      # endpoint. If the API cannot be reached the step fails and nothing is
-      # uploaded: the site stays as it was rather than being rebuilt from a list
-      # nobody could check.
+      # endpoint. A failed pull leaves src/data/testimonials.json as committed.
+      #
+      # On a push or a manual run the deploy goes on with that committed list:
+      # the API being down must not hold back changes to the site itself (it
+      # did, from 6 to 19 December 2026, while app.almassdm.pro was not
+      # answering). The nightly run exists only to refresh testimonials, so
+      # there a failed pull still stops the job and nothing is uploaded.
       - name: Pull approved testimonials
+        id: testimonials
         if: env.TESTIMONIALS_API_URL != ''
+        continue-on-error: ${{ github.event_name != 'schedule' }}
         run: npm run --prefix site testimonials:pull
+
+      - name: Warn that testimonials were not refreshed
+        if: steps.testimonials.outcome == 'failure'
+        run: echo "::warning title=Testimonials not refreshed::Could not reach $TESTIMONIALS_API_URL. The site was built with the testimonials committed in site/src/data/testimonials.json."
 
       - name: Build Site
         run: npm run --prefix site build
