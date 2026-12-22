@@ -121,6 +121,24 @@ jobs:
       - name: Report the sign-in target
         run: echo "APP_URL=$APP_URL"
 
+      # Before the upload starts, so a runner that cannot reach the web host
+      # fails with a plain sentence. retry-deploy-site.yml then re-runs the
+      # deploy on another runner.
+      - name: Check the web host answers
+        env:
+          FTP_SERVER: ${{ secrets.SITE_FTP_SERVER }}
+        run: |
+          for try in 1 2 3; do
+            if timeout 10 bash -c 'exec 3<>"/dev/tcp/$FTP_SERVER/21"' 2>/dev/null; then
+              echo "The web host answers."
+              exit 0
+            fi
+            echo "Try $try: no answer on port 21."
+            sleep 5
+          done
+          echo "::error title=Web host out of reach::This runner cannot connect to the FTP server. The live site is unchanged."
+          exit 1
+
       - name: Upload (FTPS)
         id: upload-ftps
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
