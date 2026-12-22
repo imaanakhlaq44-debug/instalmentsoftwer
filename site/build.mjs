@@ -185,6 +185,8 @@ function localizeMarkup(html, lang, file, pages) {
   const out = html
     .replace(/<html lang="en" dir="ltr">/, '<html lang="ur" dir="rtl" class="lang-ur">')
     .replace('</head>', `${URDU_FONT}\n</head>`)
+    // Roman Urdu on the English page is Urdu script here, so the label goes.
+    .replace(/\slang="ur-Latn"/g, '')
     .replace(/<(\w+)\b([^>]*?)\sdata-ur="([^"]*)"([^>]*)>[\s\S]*?<\/\1>/g, '<$1$2$4>$3</$1>')
     .replace(/aria-label="[^"]*" data-ur-label="([^"]*)"/g, 'aria-label="$1"')
     // Keep an Urdu reader on Urdu pages. Only this site's own pages move:
