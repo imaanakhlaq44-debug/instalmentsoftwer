@@ -1,0 +1,57 @@
+name: Retry site deploy
+
+# Some GitHub runners cannot reach Hostinger at all: on 22 December 2026 two in
+# a row timed out on both the web host and app.almassdm.pro, and the third
+# connected at once. Trying again from the same runner does not help, so this
+# re-runs the failed deploy, which gives it a new runner.
+#
+# Only failures to reach Hostinger are retried. A build error or a missing
+# secret fails the same way every time, and is left for a person to read.
+
+on:
+  workflow_run:
+    workflows: ['Deploy site']
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: Re-run on a new runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Four attempts in all, counting the first.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 4
+    steps:
+      - name: Re-run if Hostinger was out of reach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | first // ""')
+          echo "Attempt $ATTEMPT failed at: ${failed:-unknown}"
+          case "$failed" in
+            'Check the web host answers' | 'Upload (FTPS)' | 'Pull approved testimonials') ;;
+            *) echo "Not a connection problem, so not retrying."; exit 0 ;;
+          esac
+
+          sleep 60
+
+          # A re-run publishes the commit it was started for. If a newer deploy
+          # has started since, re-running this one would put the older site back.
+          latest=$(gh api "repos/$GH_REPO/actions/workflows/deploy-site.yml/runs?branch=main&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          if [ "$latest" != "$RUN_ID" ]; then
+            echo "Deploy $latest is newer, so not retrying."
+            exit 0
+          fi
+
+          gh run rerun "$RUN_ID" --failed
+          echo "Re-running deploy $RUN_ID."
