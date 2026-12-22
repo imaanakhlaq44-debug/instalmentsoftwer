@@ -3,6 +3,9 @@ title: Mobile Installment Software & Phone Lock
 description: Instalment ledger, SIM reminders and automatic phone lock and unlock for Pakistani mobile shops.
 page: home
 layout: none
+titleUr: موبائل قسط سافٹ ویئر اور فون لاک — پاکستان
+crumbUr: ہوم
+descriptionUr: قسط کا ڈیجیٹل کھاتہ، آپ کی اپنی سم سے SMS یاد دہانی، اور قسط لیٹ ہونے پر خودکار فون لاک۔ پاکستانی موبائل دکانوں کے لیے، ماہانہ فیس کے بغیر، Rs 500 فی فون سے۔
 -->
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -67,13 +70,15 @@ layout: none
   .nav-app-download { background:var(--sun); border:var(--b); border-radius:12px; padding:8px 14px; box-shadow:3px 3px 0 var(--ink); font-weight:900; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 19px; letter-spacing: -.01em; white-space: nowrap; font-family: Archivo, system-ui, sans-serif !important; }
   nav .btn, .lang { white-space: nowrap; }
-  @media (max-width: 420px) { nav { height: 60px; } nav .brand { font-size: 16px; gap: 8px; } nav .brand img { width: 30px; height: 24px; } .nav-r { gap: 6px; } }
+  @media (max-width: 420px) { nav { height: 60px; } nav .brand { font-size: 16px; gap: 8px; } nav .brand img { width: 30px; height: 24px; } .nav-r { gap: 6px; } nav .lang { padding: 7px 8px; font-size: 13px; } .nav-r .btn-sm { padding: 9px 10px; font-size: 13px; } }
+  @media (max-width: 370px) { nav { gap: 6px; } nav .brand { font-size: 13px; } }
+  @media (max-width: 340px) { nav .brand { font-size: 0; } }
   .brand img { width: 38px; height: 30px; object-fit: contain; }
   .links { display: flex; gap: 4px; align-items: center; }
   .links a { font-weight: 700; font-size: 15px; padding: 8px 11px; border-radius: 10px; white-space: nowrap; transition: background .12s ease; }
   .links a:hover { background: var(--sun-soft); }
   .nav-r { display: flex; gap: 10px; align-items: center; }
-  .lang { border: var(--b); border-radius: 11px; padding: 7px 13px; font: inherit; font-weight: 800; font-size: 14px; background: #fff; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); transition: transform .12s ease; }
+  .lang { color: inherit; text-decoration: none; border: var(--b); border-radius: 11px; padding: 7px 13px; font: inherit; font-weight: 800; font-size: 14px; background: #fff; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); transition: transform .12s ease; }
   .lang:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
   .menu-btn { display: none; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0; border: var(--b); border-radius: 11px; background: #fff; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
   .menu-btn .ico { width: 20px; height: 20px; }
@@ -438,7 +443,7 @@ layout: none
     .proof { margin-top: 16px; padding-top: 14px; gap: 8px 14px; }
     .proof > span { font-size: 13px; }
     .btn { width: 100%; }
-    .nav-r .btn, .menu-btn, .stage-tabs button { width: auto; }
+    .nav-r .btn, .stage-tabs button { width: auto; }
   }
 </style>
 </head>
@@ -479,10 +484,10 @@ layout: none
         <a href="/rentwise/" data-ur="مفت ٹولز">Free tools</a>
       </div>
       <div class="nav-r">
-        <button class="lang" data-lang-toggle><span data-lang-label>اردو</span></button>
+        <a class="lang" data-lang-toggle href="{{otherLangUrl}}" hreflang="{{otherLang}}" lang="{{otherLang}}">{{otherLangLabel}}</a>
         <a class="btn btn-wa btn-sm nav-wa" href="https://wa.me/923211144477?text=Salam%2C%20Almas%20SDM%20ki%20detail%20chahiye" target="_blank" rel="noopener"><svg class="ico"><use href="#i-wa"/></svg><span data-ur="واٹس ایپ">WhatsApp</span></a>
         <!-- signin --><a class="btn btn-ink btn-sm" href="{{appUrl}}" data-ur="لاگ اِن">Login</a><!-- /signin -->
-        <button type="button" class="menu-btn" id="mob-menu-btn" aria-expanded="false" aria-controls="mob-drawer" aria-label="Menu"><svg class="ico"><use href="#i-menu"/></svg></button>
+        <button type="button" class="menu-btn" id="mob-menu-btn" aria-expanded="false" aria-controls="mob-drawer" aria-label="Menu" data-ur-label="مینو"><svg class="ico"><use href="#i-menu"/></svg></button>
       </div>
     </nav>
   </div>
@@ -514,7 +519,7 @@ layout: none
 
     <div class="stage-shell">
       <div class="stage-bar">
-        <div class="stage-tabs" role="group" aria-label="Installment demo states">
+        <div class="stage-tabs" role="group" aria-label="Installment demo states" data-ur-label="قسط ڈیمو کے مرحلے">
           <button type="button" id="b-remind" data-mode="remind" aria-pressed="true" data-ur="یاد دہانی">Remind</button>
           <button type="button" id="b-late" data-mode="late" aria-pressed="false" data-ur="قسط لیٹ">Late · Lock</button>
           <button type="button" id="b-paid" data-mode="paid" aria-pressed="false" data-ur="ادائیگی">Paid · Open</button>
@@ -611,7 +616,7 @@ layout: none
         <p data-ur="لاگ اِن سے لے کر فون لاک، ادائیگی، لوکیشن اور آخری قسط تک — سب کچھ اردو میں، قدم بہ قدم۔">From login to locking a phone, payments, location and the last instalment — step by step, in Urdu.</p>
       </div>
       <div class="vid" id="vid" data-yt="l5WzGZtbbJI">
-        <button type="button" class="vid-btn" id="vid-btn" aria-label="Play the Almas SDM guide video">
+        <button type="button" class="vid-btn" id="vid-btn" aria-label="Play the Almas SDM guide video" data-ur-label="الماس SDM کی گائیڈ ویڈیو چلائیں">
           <img src="https://i.ytimg.com/vi/l5WzGZtbbJI/hqdefault.jpg" alt="" loading="lazy" decoding="async" width="480" height="360" />
           <span class="vid-play" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></span>
           <span class="vid-tag" data-ur="▶ گائیڈ دیکھیں · اردو">▶ Watch the guide · Urdu</span>
@@ -644,10 +649,10 @@ layout: none
       <div class="feats">
         <div class="f wide">
           <div><div class="ic"><svg class="ico"><use href="#i-book"/></svg></div><h3 data-ur="ڈیجیٹل کھاتہ">Digital khata</h3><p data-ur="ایڈوانس، ماہانہ قسط، جزوی ادائیگی — ہر گاہک کا بیلنس ایک اسکرین پر، بالکل درست۔">Advance, monthly instalment, part payments — every customer's balance on one screen, exactly right.</p></div>
-          <div class="mini-ledger" aria-label="Example">
-            <div><span>Usman</span><span class="tag t-ok" data-ur="ادا">Paid</span></div>
-            <div><span>Bilal</span><span class="tag t-due" data-ur="کل">Due</span></div>
-            <div><span>Hamza</span><span class="tag t-lk" data-ur="لاک">Locked</span></div>
+          <div class="mini-ledger" aria-label="Example" data-ur-label="مثال">
+            <div><span data-ur="عثمان">Usman</span><span class="tag t-ok" data-ur="ادا">Paid</span></div>
+            <div><span data-ur="بلال">Bilal</span><span class="tag t-due" data-ur="کل">Due</span></div>
+            <div><span data-ur="حمزہ">Hamza</span><span class="tag t-lk" data-ur="لاک">Locked</span></div>
           </div>
         </div>
         <div class="f"><div class="ic"><svg class="ico"><use href="#i-sms"/></svg></div><h3 data-ur="اپنی سم سے SMS">SMS from your SIM</h3><p data-ur="یاد دہانی آپ کے اپنے نمبر سے، ترسیل کی تصدیق کے ساتھ۔">Reminders from your own number, with delivery confirmation.</p></div>
@@ -875,39 +880,22 @@ layout: none
 </div>
 
 <script>
-/* Shared English/Urdu toggle for the concept pages — same rule as the live
-   site: English is the element's own text, Urdu lives in data-ur, and the
-   two are never shown mixed. */
+/* English and Urdu are separate pages (/x.html and /ur/x.html), so search
+   engines can index both. The toggle is a plain link between them; this only
+   remembers the choice, and takes a reader who chose Urdu before to the Urdu
+   page when they open an English address. Someone who has never chosen —
+   every crawler included — is never moved. */
 (function () {
   var KEY = 'almas-sdm-lang';
-  var root = document.documentElement;
-  var fontLoaded = false;
-  function apply(lang) {
-    var ur = lang === 'ur';
-    if (ur && !fontLoaded) {
-      fontLoaded = true;
-      var l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap';
-      document.head.appendChild(l);
+  var link = document.querySelector('[data-lang-toggle]');
+  if (!link) return;
+  try {
+    if (document.documentElement.lang === 'en' && localStorage.getItem(KEY) === 'ur') {
+      location.replace(link.getAttribute('href') + location.search + location.hash);
     }
-    document.querySelectorAll('[data-ur]').forEach(function (el) {
-      if (!el.hasAttribute('data-en')) el.setAttribute('data-en', el.textContent.trim());
-      el.textContent = ur ? el.getAttribute('data-ur') : el.getAttribute('data-en');
-    });
-    root.lang = ur ? 'ur' : 'en';
-    root.dir = ur ? 'rtl' : 'ltr';
-    root.classList.toggle('lang-ur', ur);
-    document.querySelectorAll('[data-lang-label]').forEach(function (b) {
-      b.textContent = ur ? 'English' : 'اردو';
-    });
-    try { localStorage.setItem(KEY, lang); } catch (e) {}
-  }
-  var saved = 'en';
-  try { saved = localStorage.getItem(KEY) || 'en'; } catch (e) {}
-  if (saved === 'ur') apply('ur');
-  document.querySelectorAll('[data-lang-toggle]').forEach(function (b) {
-    b.addEventListener('click', function () { apply(root.lang === 'ur' ? 'en' : 'ur'); });
+  } catch (e) {}
+  link.addEventListener('click', function () {
+    try { localStorage.setItem(KEY, link.getAttribute('hreflang')); } catch (e) {}
   });
 })();
 

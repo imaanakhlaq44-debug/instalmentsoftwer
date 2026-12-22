@@ -154,6 +154,48 @@ const withTestedPhones = (html) =>
  */
 const SITE_URL = (process.env.SITE_URL || 'https://almassdm.pro').replace(/\/+$/, '');
 
+/**
+ * Two languages, two addresses.
+ *
+ * Every page is published twice: English at /x.html and Urdu at /ur/x.html.
+ * Until December 2026 Urdu was swapped in by a script on the English address,
+ * so to a search engine it did not exist. The source stays one file per page —
+ * English as the element's text, Urdu in its `data-ur` — and `localize` writes
+ * out whichever one is being built.
+ */
+const pagePath = (file, lang) => `${lang === 'ur' ? '/ur' : ''}/${file === 'index.html' ? '' : file}`;
+const pageUrl = (file, lang) => `${SITE_URL}${pagePath(file, lang)}`;
+
+const URDU_FONT =
+  '<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet" />';
+
+function localize(html, lang, file, pages) {
+  // Scripts are left alone: they build their own text in either language.
+  return html
+    .split(/(<script\b[\s\S]*?<\/script>)/)
+    .map((part) => (part.startsWith('<script') ? part : localizeMarkup(part, lang, file, pages)))
+    .join('')
+    .replaceAll('{{otherLangUrl}}', pagePath(file, lang === 'ur' ? 'en' : 'ur'))
+    .replaceAll('{{otherLangLabel}}', lang === 'ur' ? 'English' : 'اردو')
+    .replaceAll('{{otherLang}}', lang === 'ur' ? 'en' : 'ur');
+}
+
+function localizeMarkup(html, lang, file, pages) {
+  if (lang === 'en') return html.replace(/\sdata-ur(?:-label)?="[^"]*"/g, '');
+  const out = html
+    .replace(/<html lang="en" dir="ltr">/, '<html lang="ur" dir="rtl" class="lang-ur">')
+    .replace('</head>', `${URDU_FONT}\n</head>`)
+    .replace(/<(\w+)\b([^>]*?)\sdata-ur="([^"]*)"([^>]*)>[\s\S]*?<\/\1>/g, '<$1$2$4>$3</$1>')
+    .replace(/aria-label="[^"]*" data-ur-label="([^"]*)"/g, 'aria-label="$1"')
+    // Keep an Urdu reader on Urdu pages. Only this site's own pages move:
+    // /rentwise/ and files such as images exist once.
+    .replace(/(<a\b[^>]*\shref=")\/([^"/#?]*)((?:[#?][^"]*)?")/g, (all, pre, target, post) =>
+      target === '' || pages.includes(target) ? `${pre}/ur/${target}${post}` : all
+    );
+  if (/data-ur[=-]/.test(out)) throw new Error(`${file}: some Urdu text was not written into the page`);
+  return out;
+}
+
 const escapeAttr = (s) =>
   String(s).replace(/&(?!amp;|lt;|gt;|quot;|#\d+;)/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
@@ -165,8 +207,8 @@ const stripTags = (s) =>
  * link on WhatsApp far more often than anyone searches for it, and WhatsApp
  * builds its preview from exactly these tags.
  */
-function seoTags({ file, title, description, noindex = false }) {
-  const url = file === 'index.html' ? `${SITE_URL}/` : `${SITE_URL}/${file}`;
+function seoTags({ file, title, description, noindex = false, lang = 'en' }) {
+  const url = pageUrl(file, lang);
   // 1200×630, so WhatsApp and Facebook draw the large card rather than a
   // thumbnail. Made by scripts/og-image.mjs.
   const image = `${SITE_URL}/og-image.png`;
@@ -176,10 +218,19 @@ function seoTags({ file, title, description, noindex = false }) {
       ? `<meta name="robots" content="noindex, follow" />`
       : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />`,
     noindex ? '' : `<link rel="canonical" href="${url}" />`,
+    // Each language names the other, both ways round: Google ignores a pair
+    // where only one side points across.
+    ...(noindex
+      ? []
+      : [
+          `<link rel="alternate" hreflang="en" href="${pageUrl(file, 'en')}" />`,
+          `<link rel="alternate" hreflang="ur" href="${pageUrl(file, 'ur')}" />`,
+          `<link rel="alternate" hreflang="x-default" href="${pageUrl(file, 'en')}" />`,
+        ]),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="Almas SDM" />`,
-    `<meta property="og:locale" content="en_PK" />`,
-    `<meta property="og:locale:alternate" content="ur_PK" />`,
+    `<meta property="og:locale" content="${lang === 'ur' ? 'ur_PK' : 'en_PK'}" />`,
+    `<meta property="og:locale:alternate" content="${lang === 'ur' ? 'en_PK' : 'ur_PK'}" />`,
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:title" content="${escapeAttr(title)}" />`,
     `<meta property="og:description" content="${escapeAttr(description)}" />`,
@@ -201,14 +252,14 @@ function seoTags({ file, title, description, noindex = false }) {
  * Home › page, for every page but the home page. Google shows it in place of
  * the raw URL in results, which reads better than "/imei-block.html".
  */
-function breadcrumbJsonLd({ file, name }) {
+function breadcrumbJsonLd({ file, name, lang = 'en' }) {
   if (file === 'index.html') return '';
   return jsonLd({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
-      { '@type': 'ListItem', position: 2, name, item: `${SITE_URL}/${file}` },
+      { '@type': 'ListItem', position: 1, name: lang === 'ur' ? 'ہوم' : 'Home', item: pageUrl('index.html', lang) },
+      { '@type': 'ListItem', position: 2, name, item: pageUrl(file, lang) },
     ],
   });
 }
@@ -332,6 +383,21 @@ function homeJsonLd() {
   });
 }
 
+function urduHomeJsonLd(name, description) {
+  return jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': pageUrl('index.html', 'ur'),
+    url: pageUrl('index.html', 'ur'),
+    name,
+    description,
+    inLanguage: 'ur',
+    isPartOf: { '@id': `${SITE_URL}/#site` },
+    about: { '@id': `${SITE_URL}/#app` },
+    publisher: { '@id': `${SITE_URL}/#org` },
+  });
+}
+
 /** Pulled out of each page's `<!-- meta ... -->` comment. */
 function readMeta(html) {
   const match = html.match(/<!--\s*meta\s*([\s\S]*?)-->/);
@@ -359,14 +425,21 @@ async function build() {
   const pages = (await readdir(path.join(SRC, 'pages'))).filter((f) => f.endsWith('.html'));
   const realTestimonials = await readTestimonials();
 
-  await mkdir(OUT, { recursive: true });
+  await mkdir(path.join(OUT, 'ur'), { recursive: true });
 
-  for (const file of pages) {
+  for (const file of pages) for (const lang of ['en', 'ur']) {
+    const outFile = path.join(OUT, lang === 'ur' ? 'ur' : '', file);
     const raw = withTestedPhones(withEarlyShops(withoutSampleTestimonials(
       withRealTestimonials(await readFile(path.join(SRC, 'pages', file), 'utf8'), realTestimonials)
     ), realTestimonials));
     const meta = readMeta(raw);
-    const body = raw.replace(/<!--\s*meta[\s\S]*?-->/, '').trim();
+    if (lang === 'ur') {
+      for (const key of ['title', 'crumb', 'description']) {
+        if (!meta[`${key}Ur`]) throw new Error(`${file}: its meta comment has no ${key}Ur`);
+        meta[key] = meta[`${key}Ur`];
+      }
+    }
+    const body = localize(raw.replace(/<!--\s*meta[\s\S]*?-->/, '').trim(), lang, file, pages);
 
     // A page with `layout: home` wears the home page's own design: its head,
     // styles, header, footer and language toggle are lifted from index.html at
@@ -375,7 +448,7 @@ async function build() {
     // `<!-- home-only -->` (the hero phone's script) is left behind.
     if (meta.layout === 'home') {
       const home = await readFile(path.join(SRC, 'pages', 'index.html'), 'utf8');
-      const homeDoc = home.replace(/<!--\s*meta[\s\S]*?-->/, '').trim();
+      const homeDoc = localize(home.replace(/<!--\s*meta[\s\S]*?-->/, '').trim(), lang, file, pages);
       const open = homeDoc.indexOf('<main>');
       const close = homeDoc.indexOf('</main>');
       if (open < 0 || close < 0) throw new Error('index.html has no <main> to borrow the layout from');
@@ -383,8 +456,8 @@ async function build() {
       const description = meta.description ?? '';
       const noindex = meta.robots === 'noindex';
       const seo = [
-        seoTags({ file, title, description, noindex }),
-        noindex ? '' : breadcrumbJsonLd({ file, name: meta.crumb ?? meta.title ?? 'Almas SDM' }),
+        seoTags({ file, title, description, noindex, lang }),
+        noindex ? '' : breadcrumbJsonLd({ file, name: meta.crumb ?? meta.title ?? 'Almas SDM', lang }),
         faqJsonLd(body),
       ].filter(Boolean).join('\n    ');
       const shell = (part) =>
@@ -395,10 +468,10 @@ async function build() {
           .replace(/<meta name="keywords"[^>]*>\n?/, '')
           .replace('{{seo}}', seo)
           // In-page anchors on the home page point back at it from here.
-          .replace(/(<a\b[^>]*\shref=")#/g, '$1/#');
+          .replace(/(<a\b[^>]*\shref=")#/g, `$1${pagePath('index.html', lang)}#`);
       const html = shell(homeDoc.slice(0, open)) + `<main>\n${body}\n</main>` + shell(homeDoc.slice(close + '</main>'.length));
-      await writeFile(path.join(OUT, file), withSignin(html).replaceAll('{{appUrl}}', APP_URL), 'utf8');
-      process.stdout.write(`  ${file} (home layout)\n`);
+      await writeFile(outFile, withSignin(html).replaceAll('{{appUrl}}', APP_URL), 'utf8');
+      process.stdout.write(`  ${pagePath(file, lang)} (home layout)\n`);
       continue;
     }
 
@@ -406,18 +479,30 @@ async function build() {
     // page, whose design does not share the inner pages' header and footer.
     // It still gets the Sign in rule and the app address.
     if (meta.layout === 'none') {
-      const ownTitle = stripTags(body.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? meta.title ?? 'Almas SDM');
-      const ownDesc = body.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? meta.description ?? '';
+      const doc =
+        lang === 'ur'
+          ? body
+              .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeAttr(meta.title)} · Almas SDM</title>`)
+              .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeAttr(meta.description)}" />`)
+              .replace(/<meta name="keywords"[^>]*>\r?\n?/, '')
+          : body;
+      const ownTitle = stripTags(doc.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? meta.title ?? 'Almas SDM');
+      const ownDesc = doc.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? meta.description ?? '';
       const seo = [
-        seoTags({ file, title: ownTitle, description: ownDesc }),
-        file === 'index.html' ? homeJsonLd() : '',
-        faqJsonLd(body),
+        seoTags({ file, title: ownTitle, description: ownDesc, lang }),
+        // The organisation and product are described once, on the English home
+        // page; the Urdu one points at them rather than declaring them again.
+        file !== 'index.html' ? '' : lang === 'en' ? homeJsonLd() : urduHomeJsonLd(ownTitle, ownDesc),
+        faqJsonLd(doc),
       ].filter(Boolean).join('\n    ');
-      const out = withSignin(body).replaceAll('{{appUrl}}', APP_URL).replace('{{seo}}', seo);
-      await writeFile(path.join(OUT, file), out, 'utf8');
-      process.stdout.write(`  ${file} (own layout)\n`);
+      const out = withSignin(doc).replaceAll('{{appUrl}}', APP_URL).replace('{{seo}}', seo);
+      await writeFile(outFile, out, 'utf8');
+      process.stdout.write(`  ${pagePath(file, lang)} (own layout)\n`);
       continue;
     }
+
+    // No page uses the old shared layout.html now, and it has no Urdu build.
+    if (lang === 'ur') throw new Error(`${file}: give it "layout: home" so it can be published in Urdu`);
 
     const html = layout
       .replaceAll('{{title}}', meta.title ?? 'Almas SDM')

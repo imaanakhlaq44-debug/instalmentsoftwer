@@ -14,7 +14,7 @@ Key facts:
 - Works with: Android phones from Samsung, Infinix, Tecno, Xiaomi, Vivo, Oppo, Realme, itel and others.
 - Pricing (PKR, one-time per phone, no monthly fee): single lock Rs 800; 30-lock pack Rs 21,000 (Rs 700 each); 50-lock pack Rs 30,000 (Rs 600 each); 100-lock pack Rs 50,000 (Rs 500 each). A phone is never charged for a lock twice.
 - Contact and free demo: WhatsApp +92 321 1144477 (https://wa.me/923211144477).
-- Languages: English and Urdu (the site has an Urdu toggle).
+- Languages: English and Urdu (every page has an Urdu version under https://almassdm.pro/ur/).
 
 ## Pages
 
@@ -25,6 +25,16 @@ Key facts:
 - [IMEI block for unpaid instalments](https://almassdm.pro/imei-block.html): why a PTA / IMEI block is not a recovery tool for shops, and what works instead
 - [The handset app](https://almassdm.pro/dpc.html): what the on-phone device policy controller can and cannot do
 - [Contract and data](https://almassdm.pro/legal.html): the customer agreement, what data is collected, and the limits placed on dealers
+
+## Pages in Urdu
+
+- [موبائل قسط سافٹ ویئر اور فون لاک — پاکستان](https://almassdm.pro/ur/)
+- [قیمت — موبائل قسط سافٹ ویئر، Rs 500 فی فون سے](https://almassdm.pro/ur/pricing.html)
+- [قسط والے موبائل کا لاک کیسے کام کرتا ہے](https://almassdm.pro/ur/how-it-works.html)
+- [قسطوں پر موبائل بیچنے کا آسان طریقہ — گائیڈ](https://almassdm.pro/ur/guide.html)
+- [قسط نہ دینے پر موبائل بلاک — آئی ایم ای آئی بلاک یا فون لاک؟](https://almassdm.pro/ur/imei-block.html)
+- [قسط والے فون کی لاک ایپ (اینڈرائیڈ)](https://almassdm.pro/ur/dpc.html)
+- [قسط کا معاہدہ، ڈیٹا اور پرائیویسی](https://almassdm.pro/ur/legal.html)
 
 ## Optional
 
