@@ -6,6 +6,7 @@ import { Customer, InstallmentPlan, Installment } from '../types/index.js';
 import { deviceManagementService } from '../services/DeviceManagementService.js';
 import { AuditService } from '../services/AuditService.js';
 import { DeviceReleaseService } from '../services/DeviceReleaseService.js';
+import { deviceCommandSignal } from '../services/DeviceCommandSignal.js';
 import { RegistrationClosureService } from '../services/RegistrationClosureService.js';
 import { LocationService } from '../services/LocationService.js';
 import { OfflineUnlockService } from '../services/OfflineUnlockCode.js';
@@ -576,6 +577,8 @@ devicesRouter.post(
       reason: `Reason: ${(req.body as z.infer<typeof releaseSchema>).reason}`,
       automatic: false,
     });
+    // Wake the phone now; otherwise it hears of this only when its 25-second wait ends.
+    deviceCommandSignal.notify(device.id);
 
     res.json(sanitizeDevice(released, user.role));
   })
