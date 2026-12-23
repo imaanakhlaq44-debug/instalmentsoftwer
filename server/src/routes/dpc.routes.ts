@@ -11,6 +11,7 @@ import { offlineLockDaysFor } from '../services/OfflineLockPolicy.js';
 import { RESTRICTED_APPS, legacyLevel, restrictionStageFor, STAGE } from '../services/StagedRestrictions.js';
 import { LocationService } from '../services/LocationService.js';
 import { DeviceMessages } from '../services/DeviceMessages.js';
+import { DeviceRestarts } from '../services/DeviceRestarts.js';
 import { resetProtectionDisclosedFor } from '../services/DisclosurePolicy.js';
 import { DeviceIntegrityService } from '../services/DeviceIntegrityService.js';
 import { dpcUpdateOffer } from '../services/DpcUpdate.js';
@@ -60,11 +61,12 @@ dpcRouter.get('/wait', waitIpLimiter, requireDevice, waitLimiter, asyncHandler(a
         if (!device || ['INACTIVE','REMOVED'].includes(device.status) || device.authTokenHash !== getDevice(req).authTokenHash) {
           finished = true; cleanup(); res.status(403).json({ error: 'This device is no longer under management.' }); resolve(); return;
         }
-        // A location request or a new message wakes the phone too, not only a command.
+        // A location request, a new message or a restart wakes the phone too, not only a command.
         const newest = (await DeviceMessages.waiting(device)).at(-1)?.id ?? '';
+        const restart = (await DeviceRestarts.waiting(device))?.id ?? '';
         if (finished) return;
         const locate = LocationService.requestOpen(device) ? device.locationRequestedAt : '';
-        const state = [device.status, device.pendingCommand ?? '', device.pendingCommandAt ?? '', device.commandVersion ?? 0, locate, newest].join('|');
+        const state = [device.status, device.pendingCommand ?? '', device.pendingCommandAt ?? '', device.commandVersion ?? 0, locate, newest, restart].join('|');
         if (force || state !== after) { finished = true; cleanup(); res.setHeader('Cache-Control','no-store'); res.json({ state }); resolve(); }
       } catch (error) { if (!finished) { finished = true; cleanup(); reject(error); } }
     };
@@ -403,6 +405,7 @@ dpcRouter.post(
     // The newest handset app, which DPC 1.8.1+ installs on itself. Older builds ignore the field.
     const update = dpcUpdateOffer(config.dpc);
     const messages = await DeviceMessages.waiting(current);
+    const restart = await DeviceRestarts.waiting(current);
 
     res.json({
       status: current.status,
@@ -412,6 +415,7 @@ dpcRouter.post(
       ...(attestationChallenge ? { attestationChallenge } : {}),
       ...(update ? { update } : {}),
       ...(messages.length ? { messages } : {}),
+      ...(restart ? { restart } : {}),
     });
   })
 );
@@ -496,6 +500,19 @@ dpcRouter.post(
   asyncHandler(async (req, res) => {
     const { ids } = req.body as z.infer<typeof messageAckSchema>;
     res.json({ confirmed: await DeviceMessages.confirm(getDevice(req), ids) });
+  })
+);
+
+// The phone is back after the restart the shop asked for.
+const restartAckSchema = z.object({ id: z.string().trim().min(1).max(64) });
+
+dpcRouter.post(
+  '/restart/ack',
+  requireDevice,
+  validateBody(restartAckSchema),
+  asyncHandler(async (req, res) => {
+    const { id } = req.body as z.infer<typeof restartAckSchema>;
+    res.json({ confirmed: await DeviceRestarts.confirm(getDevice(req), id) });
   })
 );
 

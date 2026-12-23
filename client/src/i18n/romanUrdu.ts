@@ -472,6 +472,18 @@ export const ROMAN_URDU: Record<string, string> = {
   'Hand the phone back: no more lock, and the app can be removed': 'Phone customer ko dein: lock khatam, app hata sakte hain',
   'Remote device reboot': 'Phone restart karein',
   'Device is offline and cannot be rebooted': 'Phone offline hai, restart nahin ho sakta',
+  'Restart this phone?': 'Phone restart karein?',
+  'The phone switches off and on again at once. Anything the customer has not saved is lost.':
+    'Phone foran band ho kar dobara chalega. Customer ka jo kaam save nahi hua woh chala jayega.',
+  'If the phone has a screen lock, it is online again only after the customer opens it.':
+    'Agar phone par screen lock hai, to customer ke kholne ke baad hi dobara online aayega.',
+  'During a phone call it waits. If it cannot restart within 10 minutes, the restart is dropped.':
+    'Call ke dauran ruk jata hai. 10 minute mein restart na ho saka to hukm khatam.',
+  'Yes, restart': 'Haan, restart karein',
+  'Restart sent. This page shows when the phone is back.': 'Restart bhej diya. Phone wapas aate hi yeh page bata dega.',
+  'The phone restarted': 'Phone restart ho gaya',
+  'The phone has not confirmed the restart yet': 'Phone ne abhi restart ki tasdeeq nahi ki',
+  'A restart is already on its way to this phone.': 'Restart pehle hi bheja ja chuka hai.',
 
   // ------------------------------------------------------------- sale wizard
   'Financing & Device Wizard': 'Qiston wali sale',

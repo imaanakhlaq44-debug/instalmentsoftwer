@@ -240,6 +240,13 @@ class Prefs(context: Context) {
         prefs.edit().commit()
     }
 
+    /** The last restart the shop asked for. Written at once: the phone goes down right after. */
+    var restartRequest: RestartRequest?
+        get() = RestartRequest.decode(prefs.getString(KEY_RESTART_REQUEST, null))
+        set(value) {
+            prefs.edit().putString(KEY_RESTART_REQUEST, value?.encode()).commit()
+        }
+
     /** A notice to show on the lock screen (title, newline, text); gone once the phone is unlocked. */
     var lockNotice: String?
         get() = prefs.getString(KEY_LOCK_NOTICE, null)
@@ -258,6 +265,7 @@ class Prefs(context: Context) {
     companion object {
         const val DEFAULT_INTERVAL_SECONDS = 900
         private const val KEY_LOCK_NOTICE = "lock_notice"
+        private const val KEY_RESTART_REQUEST = "restart_request"
 
         /**
          * WorkManager will not run a periodic job more often than every 15

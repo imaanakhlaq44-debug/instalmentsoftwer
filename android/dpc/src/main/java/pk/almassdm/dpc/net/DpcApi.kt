@@ -80,6 +80,7 @@ class DpcApi(private val baseUrl: String, private val credential: String? = null
             attestationChallenge = json.optString("attestationChallenge").takeIf { it.isNotBlank() },
             update = UpdateOffer.fromJson(json.optJSONObject("update")),
             messages = ShopMessage.listFrom(json.optJSONArray("messages")),
+            restartId = json.optJSONObject("restart")?.optString("id")?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -101,6 +102,11 @@ class DpcApi(private val baseUrl: String, private val credential: String? = null
     /** POST /messages/ack — these shop messages were shown to the customer. */
     fun acknowledgeMessages(ids: List<String>) {
         request("POST", "messages/ack", JSONObject().put("ids", JSONArray(ids)), authenticated = true)
+    }
+
+    /** POST /restart/ack — the phone is back after the restart the shop asked for. */
+    fun acknowledgeRestart(id: String) {
+        request("POST", "restart/ack", JSONObject().put("id", id), authenticated = true)
     }
 
     /** GET /policy — for a handset that restarted and must re-render without waiting. */

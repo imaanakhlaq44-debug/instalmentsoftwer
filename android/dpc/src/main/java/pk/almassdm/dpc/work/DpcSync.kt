@@ -1,6 +1,7 @@
 package pk.almassdm.dpc.work
 
 import android.content.Context
+import android.provider.Settings
 import android.util.Log
 import pk.almassdm.dpc.BuildConfig
 import pk.almassdm.dpc.admin.AttestationChallenge
@@ -12,6 +13,7 @@ import pk.almassdm.dpc.admin.LockController
 import pk.almassdm.dpc.admin.LocationReporter
 import pk.almassdm.dpc.data.PolicyView
 import pk.almassdm.dpc.data.Prefs
+import pk.almassdm.dpc.data.RestartRequest
 import pk.almassdm.dpc.data.ShopMessage
 import pk.almassdm.dpc.data.UpdateOffer
 import pk.almassdm.dpc.net.DpcApi
@@ -159,10 +161,14 @@ class DpcSync(context: Context) {
         }
 
         showMessages(api, result.messages)
+        confirmRestart(api)
         if (frpChanged) {
             runCatching { api.checkIn(Telemetry.collect(appContext, prefs)) }
                 .onFailure { Log.w(TAG, "Follow-up FRP telemetry sync failed: ${it.message}") }
         }
+
+        // After the lock and the messages, so neither is lost to the restart.
+        if (restartIfAsked(result.restartId)) return Outcome.Synced(result.policy, commandApplied)
 
         // A recovery request is only ever made for a phone that is already
         // enrolled, so the heartbeat is where it is answered.
@@ -217,6 +223,36 @@ class DpcSync(context: Context) {
         runCatching { api.acknowledgeMessages(shown) }
             .onFailure { Log.w(TAG, "Could not confirm the shop's messages: ${it.message}") }
     }
+
+    /** Tells the shop the phone is back, once it really has started again. */
+    private fun confirmRestart(api: DpcApi) {
+        val last = prefs.restartRequest ?: return
+        if (!last.toConfirm(bootCount())) return
+        runCatching { api.acknowledgeRestart(last.id) }
+            .onSuccess { prefs.restartRequest = last.copy(confirmed = true) }
+            .onFailure { Log.w(TAG, "Could not confirm the restart: ${it.message}") }
+    }
+
+    /**
+     * Restarts the phone if the shop asked and it has not done so for this
+     * request already. The request is written down first; if Android refuses
+     * (during a call), it is forgotten again so the next check-in tries once
+     * more while the server still offers it.
+     */
+    private fun restartIfAsked(id: String?): Boolean {
+        val last = prefs.restartRequest
+        if (id == null || !RestartRequest.isNew(id, last)) return false
+        prefs.restartRequest = RestartRequest(id, bootCount())
+        val outcome = lockController.restartPhone()
+        if (outcome is LockController.Outcome.Refused) {
+            Log.w(TAG, outcome.reason)
+            prefs.restartRequest = last
+            return false
+        }
+        return true
+    }
+
+    private fun bootCount(): Int = Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
     /**
      * Applies a queued command and tells the server the truth about it.

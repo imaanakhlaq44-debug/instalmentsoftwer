@@ -138,6 +138,8 @@ data class CheckInResult(
     val update: UpdateOffer? = null,
     /** Messages from the shop this phone has not confirmed showing yet. */
     val messages: List<ShopMessage> = emptyList(),
+    /** The id of a restart the shop asked for (see [RestartRequest]). */
+    val restartId: String? = null,
 )
 
 /** A message from the shop to the customer. */
