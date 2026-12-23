@@ -208,6 +208,8 @@ policy. The server sets it only when all of these hold:
 4. sets the permission back to denied, last of all. Android kills the app when
    that happens. Up to 1.9.0 it was done before the report, so the fix was never
    sent and the app kept restarting until the request closed (fixed in 1.9.1).
+   The lock screen is marked `stateNotNeeded`, so Android reopens it at once when
+   the app is killed; 1.9.1 left the home screen open for seconds (fixed in 1.9.2).
    With no fix, the permission stays until the request is answered or closes.
 
 The server stores the fix only while that request is still open and still

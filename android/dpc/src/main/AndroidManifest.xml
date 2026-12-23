@@ -88,6 +88,11 @@
           key. It does NOT declare itself a home activity here: an unlocked
           phone must not offer this app in the launcher chooser. The alias below
           carries the HOME filter and is enabled only while a lock is in force.
+
+          stateNotNeeded: Android kills this app when it gives up the location
+          permission. Without it the killed lock screen is dropped and the home
+          screen shows until the app happens to restart; with it Android opens
+          the lock screen again at once and keeps the kiosk.
         -->
         <activity
             android:name=".ui.LockActivity"
@@ -95,6 +100,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:showOnLockScreen="true"
+            android:stateNotNeeded="true"
             android:taskAffinity="pk.almassdm.dpc.lock"
             android:theme="@style/Theme.AlmasSdm.Lock" />
 
