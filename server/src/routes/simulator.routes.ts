@@ -230,12 +230,18 @@ simulatorRouter.post(
       }
 
       case 'SIMULATE_REBOOT': {
-        merge(await deviceManagementService.rebootDevice({
+        // The simulator stands in for the phone, so its restart is done at once.
+        await deviceManagementService.recordAction({
           deviceId: device.id,
+          dealerId: device.dealerId,
           userId: user.userId,
           userName: `${user.name} (Simulator)`,
+          action: 'REBOOT',
+          reason: 'Restart simulated.',
+          deviceAck: true,
           ipAddress: clientIp(req),
-        }));
+        });
+        merge({ message: 'Restart simulated.' });
 
         // A reboot is also a check-in, so a queued command applies on restart.
         if (device.pendingCommand) {

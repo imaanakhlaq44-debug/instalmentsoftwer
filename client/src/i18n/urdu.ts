@@ -468,6 +468,18 @@ export const URDU: Record<string, string> = {
   'Hand the phone back: no more lock, and the app can be removed': 'فون گاہک کو دیں: لاک ختم، ایپ ہٹا سکتے ہیں',
   'Remote device reboot': 'فون ری اسٹارٹ کریں',
   'Device is offline and cannot be rebooted': 'فون آف لائن ہے، ری اسٹارٹ نہیں ہو سکتا',
+  'Restart this phone?': 'یہ فون ری اسٹارٹ کریں؟',
+  'The phone switches off and on again at once. Anything the customer has not saved is lost.':
+    'فون فوراً بند ہو کر دوبارہ چلے گا۔ گاہک کا جو کام محفوظ نہیں ہوا وہ ضائع ہو جائے گا۔',
+  'If the phone has a screen lock, it is online again only after the customer opens it.':
+    'اگر فون پر اسکرین لاک ہے تو گاہک کے کھولنے کے بعد ہی دوبارہ آن لائن آئے گا۔',
+  'During a phone call it waits. If it cannot restart within 10 minutes, the restart is dropped.':
+    'کال کے دوران رک جاتا ہے۔ 10 منٹ میں ری اسٹارٹ نہ ہو سکا تو حکم ختم۔',
+  'Yes, restart': 'ہاں، ری اسٹارٹ کریں',
+  'Restart sent. This page shows when the phone is back.': 'ری اسٹارٹ بھیج دیا۔ فون واپس آتے ہی یہ صفحہ بتا دے گا۔',
+  'The phone restarted': 'فون ری اسٹارٹ ہو گیا',
+  'The phone has not confirmed the restart yet': 'فون نے ابھی ری اسٹارٹ کی تصدیق نہیں کی',
+  'A restart is already on its way to this phone.': 'ری اسٹارٹ پہلے ہی بھیجا جا چکا ہے۔',
 
   // ------------------------------------------------------------- sale wizard
   'Financing & Device Wizard': 'قسطوں والی فروخت',

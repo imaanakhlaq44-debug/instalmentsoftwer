@@ -362,6 +362,33 @@ describe('who sees which controls', () => {
     }
   });
 
+  it('restarts the phone only after the owner confirms', async () => {
+    const api = open('DEALER_ADMIN', {}, { 'POST /devices/dev-1/reboot': { success: true } });
+    await loaded();
+
+    fireEvent.click(button('Restart phone'));
+    expect(screen.getByText('Restart this phone?')).toBeInTheDocument();
+    expect(api.to('POST /devices/dev-1/reboot')).toHaveLength(0);
+
+    fireEvent.click(button('Yes, restart'));
+    expect(await screen.findByText('Restart sent. This page shows when the phone is back.')).toBeInTheDocument();
+    expect(api.to('POST /devices/dev-1/reboot')).toHaveLength(1);
+    expect(screen.queryByText('Restart this phone?')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, 'The phone restarted'],
+    [false, 'The phone has not confirmed the restart yet'],
+  ])('says whether the phone confirmed the restart (%s)', async (deviceAck, text) => {
+    open('DEALER_ADMIN', {
+      actionLogs: [
+        { id: 'log-1', action: 'REBOOT', reason: 'Restart sent to the phone.', deviceAck, userName: 'Owner', createdAt: '2026-12-24T10:00:00Z' },
+      ],
+    });
+    await loaded();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('will not offer a reboot to a phone that is offline', async () => {
     open('DEALER_ADMIN', { isOnline: false });
     await loaded();

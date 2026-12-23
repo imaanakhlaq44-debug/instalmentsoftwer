@@ -156,6 +156,7 @@ export const DeviceDetailPage: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showReEnrollModal, setShowReEnrollModal] = useState(false);
   const [reEnrollReason, setReEnrollReason] = useState('Phone was factory reset from recovery mode');
+  const [showRestartModal, setShowRestartModal] = useState(false);
   const [showReleaseModal, setShowReleaseModal] = useState(false);
   const [releaseReason, setReleaseReason] = useState('');
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -340,8 +341,9 @@ export const DeviceDetailPage: React.FC = () => {
   const handleReboot = async () => {
     try {
       setActionProcessing(true);
-      await ApiService.rebootDevice(device.id);
-      showToast('Reboot command signaled to device', 'info');
+      const sent = await ApiService.rebootDevice(device.id);
+      showToast(sent.message || 'Restart sent. This page shows when the phone is back.', 'success');
+      setShowRestartModal(false);
       loadDeviceDetail();
     } catch (err: any) {
       showToast(err.message, 'error');
@@ -610,7 +612,7 @@ export const DeviceDetailPage: React.FC = () => {
                 {!isReleased && !device.noLock && (
                   <button
                     type="button"
-                    onClick={handleReboot}
+                    onClick={() => setShowRestartModal(true)}
                     disabled={actionProcessing || !device.isOnline}
                     title={device.isOnline ? 'Remote device reboot' : 'Device is offline and cannot be rebooted'}
                     className="btn-secondary text-xs"
@@ -1187,6 +1189,12 @@ export const DeviceDetailPage: React.FC = () => {
                           {log.deviceAck ? 'Shown on the phone' : 'Not shown on the phone yet'}
                         </p>
                       )}
+                      {/* Before app 1.9.3 the button only wrote "Remote restart requested" and nothing restarted. */}
+                      {log.action === 'REBOOT' && log.reason?.startsWith('Restart sent') && (
+                        <p className="text-micro text-ink-700 mt-1">
+                          {log.deviceAck ? 'The phone restarted' : 'The phone has not confirmed the restart yet'}
+                        </p>
+                      )}
                       <p className="text-micro text-ink-500 mt-1.5">Actor: {log.userName}</p>
                     </div>
                   </li>
@@ -1357,6 +1365,42 @@ export const DeviceDetailPage: React.FC = () => {
                 className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md"
               >
                 {actionProcessing ? 'Working...' : 'Re-enroll and show QR'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRestartModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white p-6 rounded-3xl max-w-md w-full space-y-4 shadow-overlay border-2 border-ink-900">
+            <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+              <RotateCw className="w-6 h-6" />
+            </div>
+
+            <div className="text-center">
+              <h3 className="text-title font-extrabold text-slate-900">Restart this phone?</h3>
+            </div>
+
+            <ul className="p-3 rounded-xl bg-slate-50 border-2 border-slate-200 text-sm text-slate-800 space-y-1.5 list-disc ps-8">
+              <li>The phone switches off and on again at once. Anything the customer has not saved is lost.</li>
+              <li>If the phone has a screen lock, it is online again only after the customer opens it.</li>
+              <li>During a phone call it waits. If it cannot restart within 10 minutes, the restart is dropped.</li>
+            </ul>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                onClick={() => setShowRestartModal(false)}
+                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReboot}
+                disabled={actionProcessing}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md"
+              >
+                {actionProcessing ? 'Working...' : 'Yes, restart'}
               </button>
             </div>
           </div>

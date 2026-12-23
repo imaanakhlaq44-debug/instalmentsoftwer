@@ -1,5 +1,6 @@
 import { deviceCommandSignal } from './DeviceCommandSignal.js';
 import { DeviceMessages, MESSAGES_SINCE_APP } from './DeviceMessages.js';
+import { DeviceRestarts, RESTART_SINCE_APP } from './DeviceRestarts.js';
 import { repo } from '../db/repositories/index.js';
 import { runInShopTransaction, Tx } from '../db/prisma.js';
 import { Device, DeviceStatus, DeviceActionLog, UserRole } from '../types/index.js';
@@ -507,8 +508,19 @@ export class MockDeviceManagementService implements IDeviceManagementService {
   async rebootDevice(params: ActorContext & { deviceId: string }): Promise<{ success: boolean; queued: boolean; message: string }> {
     const device = await this.requireDevice(params.deviceId);
 
+    if (!device.authTokenHash) {
+      throw AppError.badRequest('This phone is not connected, so it cannot be restarted.');
+    }
     if (!device.isOnline) {
       throw AppError.badRequest('This device is offline and cannot be rebooted right now.');
+    }
+    if (!DeviceRestarts.supported(device)) {
+      throw AppError.badRequest(
+        `This phone's app (${device.dpcVersion}) is too old to restart it. It updates itself; try again when it shows ${RESTART_SINCE_APP} or newer.`
+      );
+    }
+    if (await DeviceRestarts.waiting(device)) {
+      throw AppError.conflict('A restart is already on its way to this phone.');
     }
 
     await this.recordAction({
@@ -517,12 +529,14 @@ export class MockDeviceManagementService implements IDeviceManagementService {
       userId: params.userId,
       userName: params.userName,
       action: 'REBOOT',
-      reason: 'Remote restart requested by dealer.',
-      deviceAck: true,
+      reason: 'Restart sent to the phone.',
+      // Set only when the phone says it is back (see DeviceRestarts).
+      deviceAck: false,
       ipAddress: params.ipAddress,
     });
+    deviceCommandSignal.notify(device.id);
 
-    return { success: true, queued: false, message: 'Reboot command sent to the device.' };
+    return { success: true, queued: true, message: 'Restart sent. This page shows when the phone is back.' };
   }
 
   // -------------------------------------------------------------------------

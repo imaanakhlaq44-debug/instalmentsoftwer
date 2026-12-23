@@ -416,6 +416,21 @@ class LockController(context: Context) {
     }
 
     // -----------------------------------------------------------------------
+    // RESTART
+    // -----------------------------------------------------------------------
+
+    /** Restarts the phone. Android refuses during a phone call, and so does this. */
+    fun restartPhone(): Outcome {
+        if (!isDeviceOwner) return Outcome.Refused("Only a device owner can restart the phone.")
+        return try {
+            dpm.reboot(admin)
+            Outcome.Applied
+        } catch (e: Exception) {
+            Outcome.Refused("The phone could not be restarted: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // LOCK
     // -----------------------------------------------------------------------
 
