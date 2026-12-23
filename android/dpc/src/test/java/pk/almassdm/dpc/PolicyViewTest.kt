@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pk.almassdm.dpc.data.PendingCommand
 import pk.almassdm.dpc.data.PolicyView
+import pk.almassdm.dpc.data.ShopMessage
 
 /**
  * The parser sits between the server and a screen that tells someone their
@@ -15,6 +16,22 @@ import pk.almassdm.dpc.data.PolicyView
  * reading would put a wrong number in front of a customer.
  */
 class PolicyViewTest {
+
+    @Test
+    fun `reads shop messages and drops incomplete ones`() {
+        val json = JSONObject(
+            """{ "messages": [
+                { "id": "m1", "title": "Notice", "message": "Please visit the shop." },
+                { "id": "m2", "title": "No text" },
+                { "title": "No id", "message": "x" }
+            ] }"""
+        )
+        assertEquals(
+            listOf(ShopMessage("m1", "Notice", "Please visit the shop.")),
+            ShopMessage.listFrom(json.optJSONArray("messages")),
+        )
+        assertEquals(emptyList<ShopMessage>(), ShopMessage.listFrom(null))
+    }
 
     @Test
     fun `reads the restriction stage and app list`() {

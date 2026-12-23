@@ -565,7 +565,7 @@ act on it:
 | is tied to the shop's Google account after a wipe (FRP) | v1.4 | `DisclosurePolicy.ts` |
 
 So the app *does* now hold the location permission — granted by the device
-owner for a single fix and revoked straight after — and v1.4 qualifies the
+owner for a single request and revoked once it is answered or closes — and v1.4 qualifies the
 "does not track the handset's location" sentence accordingly. The same audit is
 written up for a lawyer in [docs/legal-review-brief.md](docs/legal-review-brief.md),
 including the gaps that remain.

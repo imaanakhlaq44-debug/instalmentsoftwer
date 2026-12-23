@@ -323,11 +323,11 @@ export const DeviceDetailPage: React.FC = () => {
   const handleSendMessage = async () => {
     try {
       setActionProcessing(true);
-      await ApiService.sendDeviceMessage(device.id, {
+      const sent = await ApiService.sendDeviceMessage(device.id, {
         title: messageTitle,
         message: messageContent,
       });
-      showToast('Push alert sent to device', 'success');
+      showToast(sent.message || 'Message sent. The phone shows it as soon as it is online.', 'success');
       setShowMessageModal(false);
       loadDeviceDetail();
     } catch (err: any) {
@@ -1181,6 +1181,12 @@ export const DeviceDetailPage: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-ink-700 text-xs mt-1">{log.reason || 'Standard operation executed.'}</p>
+                      {/* Before app 1.9.1 these rows said "Push notification sent" and nothing was confirmed. */}
+                      {log.action === 'SEND_MESSAGE' && log.reason?.startsWith('Message sent') && (
+                        <p className="text-micro text-ink-700 mt-1">
+                          {log.deviceAck ? 'Shown on the phone' : 'Not shown on the phone yet'}
+                        </p>
+                      )}
                       <p className="text-micro text-ink-500 mt-1.5">Actor: {log.userName}</p>
                     </div>
                   </li>

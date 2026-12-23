@@ -61,7 +61,7 @@ async function signedPhone(sign = true) {
   const deviceId = sale.body.device.id as string;
 
   const qr = await as(ACCOUNTS.dealerAdmin).post('/api/enrollment/generate').send({ deviceId, qrType: 'STANDARD' });
-  const enrolled = await anonymous().post('/api/dpc/enroll').send({ token: qr.body.token.token, dpcVersion: '1.3.0' });
+  const enrolled = await anonymous().post('/api/dpc/enroll').send({ token: qr.body.token.token, dpcVersion: '1.9.1' });
   expect(enrolled.status).toBe(201);
 
   if (sign) {
@@ -103,6 +103,21 @@ describe('location for recovery', () => {
     expect(view.body.location).toMatchObject({ lat: FIX.lat, lng: FIX.lng, accuracy: FIX.accuracy });
     expect(await repo.auditLogs.findFirst({ action: 'LOCATION_REQUESTED', targetId: deviceId })).toBeTruthy();
     expect(await repo.auditLogs.findFirst({ action: 'LOCATION_VIEWED', targetId: deviceId })).toBeTruthy();
+  });
+
+  it('never asks an app that would be killed before it could answer', async () => {
+    await setPolicy({ locationOnRecoveryEnabled: true });
+    const { deviceId, credential } = await signedPhone();
+    await repo.devices.update(deviceId, { status: 'LOCKED', dpcVersion: '1.9.0' });
+
+    const refused = await ask(deviceId);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error ?? refused.body.message).toMatch(/1\.9\.0.*too old/);
+
+    // A request left open from before is not passed on to it either.
+    await repo.devices.update(deviceId, { locationRequestedAt: new Date().toISOString() });
+    expect((await checkIn(credential)).policy.reportLocation).toBe(false);
+    expect((await checkIn(credential, { dpcVersion: '1.9.1' })).policy.reportLocation).toBe(true);
   });
 
   it('never puts coordinates in an ordinary device response', async () => {

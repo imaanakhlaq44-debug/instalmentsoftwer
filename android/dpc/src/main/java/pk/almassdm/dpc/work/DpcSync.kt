@@ -5,17 +5,21 @@ import android.util.Log
 import pk.almassdm.dpc.BuildConfig
 import pk.almassdm.dpc.admin.AttestationChallenge
 import pk.almassdm.dpc.admin.AttestationReport
+import pk.almassdm.dpc.admin.CustomerNotices
 import pk.almassdm.dpc.admin.DeviceIntegrityCollector
 import pk.almassdm.dpc.admin.KeyAttestor
 import pk.almassdm.dpc.admin.LockController
 import pk.almassdm.dpc.admin.LocationReporter
 import pk.almassdm.dpc.data.PolicyView
 import pk.almassdm.dpc.data.Prefs
+import pk.almassdm.dpc.data.ShopMessage
 import pk.almassdm.dpc.data.UpdateOffer
 import pk.almassdm.dpc.net.DpcApi
 import pk.almassdm.dpc.net.DpcException
 import pk.almassdm.dpc.net.IntakeCancelledException
 import pk.almassdm.dpc.net.Telemetry
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 /**
  * One round of the protocol, in one place.
@@ -79,8 +83,8 @@ class DpcSync(context: Context) {
         syncFactoryResetProtection(result.policy)
         syncStagedRestrictions(result.policy)
         val authedApi = DpcApi(prefs)
-        val locationReported = answerLocationRequest(authedApi, result.policy)
-        if (!locationReported && prefs.frpStatus != null) {
+        if (result.policy.reportLocation) answerLocationRequest()
+        if (prefs.frpStatus != null) {
             // Report verified FRP status (ACTIVE / LEGACY / REFUSED / NOT_CONFIGURED)
             // right after enrollment so the counter dashboard sees it without waiting 15 minutes.
             runCatching { authedApi.checkIn(Telemetry.collect(appContext, prefs)) }
@@ -154,14 +158,19 @@ class DpcSync(context: Context) {
             null
         }
 
-        // A recovery request is only ever made for a phone that is already
-        // enrolled, so the heartbeat is where it is answered. After the lock,
-        // so waiting for a fix never delays a restriction. The report carries
-        // the current FRP status too, so it doubles as the FRP follow-up.
-        val locationReported = answerLocationRequest(api, result.policy)
-        if (!locationReported && frpChanged) {
+        showMessages(api, result.messages)
+        if (frpChanged) {
             runCatching { api.checkIn(Telemetry.collect(appContext, prefs)) }
                 .onFailure { Log.w(TAG, "Follow-up FRP telemetry sync failed: ${it.message}") }
+        }
+
+        // A recovery request is only ever made for a phone that is already
+        // enrolled, so the heartbeat is where it is answered.
+        if (result.policy.reportLocation) {
+            answerLocationRequest()
+        } else if (!answeringLocation.get()) {
+            // Last of all, because Android kills this process when it happens.
+            LocationReporter(appContext).endRequest()
         }
 
         return Outcome.Synced(result.policy, commandApplied)
@@ -171,19 +180,42 @@ class DpcSync(context: Context) {
      * The shop asked where this phone is, and the server has checked it may.
      * One fix, a notice to the customer, one report; a failure is simply tried
      * again at the next check-in while the request is still open.
+     *
+     * On its own thread: a phone indoors can wait a minute for a fix, and a
+     * lock or unlock must not wait with it. The permission is taken away only
+     * once the server says the request is closed, never after a failed fix.
+     * Android kills the app at that moment, so a phone without a fix would
+     * otherwise be killed, restart, check in and be killed again.
      */
-    private fun answerLocationRequest(api: DpcApi, policy: PolicyView): Boolean {
-        if (!policy.reportLocation) return false
-        val reporter = LocationReporter(appContext)
-        val fix = reporter.takeFix() ?: return false
-        return try {
-            api.checkIn(Telemetry.collect(appContext).copy(location = fix))
-            reporter.notifyShared()
-            true
-        } catch (e: DpcException) {
-            Log.w(TAG, "Could not report the location: ${e.message}")
-            false
+    private fun answerLocationRequest() {
+        if (!answeringLocation.compareAndSet(false, true)) return
+        thread(name = "almas-location-answer") {
+            try {
+                val reporter = LocationReporter(appContext)
+                val fix = reporter.takeFix() ?: return@thread
+                val answer = DpcApi(prefs).checkIn(Telemetry.collect(appContext).copy(location = fix))
+                reporter.notifyShared()
+                // Under the lock, so a lock or unlock is never cut off half-way.
+                if (!answer.policy.reportLocation) synchronized(SYNC_LOCK) { reporter.endRequest() }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not report the location: ${e.message}")
+            } finally {
+                answeringLocation.set(false)
+            }
         }
+    }
+
+    /**
+     * Shows the shop's messages and confirms only those that were really shown.
+     * One that was not confirmed comes again at the next check-in and replaces
+     * its own notification, so it is never shown twice.
+     */
+    private fun showMessages(api: DpcApi, messages: List<ShopMessage>) {
+        val notices = CustomerNotices(appContext)
+        val shown = messages.filter { notices.showMessage(it) }.map { it.id }
+        if (shown.isEmpty()) return
+        runCatching { api.acknowledgeMessages(shown) }
+            .onFailure { Log.w(TAG, "Could not confirm the shop's messages: ${it.message}") }
     }
 
     /**
@@ -270,6 +302,7 @@ class DpcSync(context: Context) {
 
     companion object {
         private val SYNC_LOCK = Any()
+        private val answeringLocation = AtomicBoolean(false)
         private const val TAG = "DpcSync"
     }
 }

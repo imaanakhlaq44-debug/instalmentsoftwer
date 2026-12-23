@@ -9,7 +9,7 @@
 
     <!--
       Location, for recovering a phone only (app 1.3+). Declared so the device
-      owner can grant it for a single fix and take it away again: the server
+      owner can grant it for a single request and take it away again: the server
       asks only for a locked or overdue phone whose customer signed an
       agreement allowing it, at a shop owner's request, and the customer is
       notified every time. See admin/LocationReporter.kt.
@@ -20,10 +20,33 @@
     -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- An overdue phone that is not locked has no screen of this app open; without this Android gives it no fix. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Self-update (app 1.8.1+): the device owner installs a newer build of itself. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!--
+      Android 11+ hides other apps from this one unless they are named here. The
+      app-blocking stage asks whether each of these is installed, so one that is
+      missing from this list is never blocked. Keep it equal to RESTRICTED_APPS
+      in server/src/services/StagedRestrictions.ts (a server test compares them).
+    -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.lite" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.snapchat.android" />
+        <package android:name="com.imo.android.imoim" />
+        <package android:name="org.telegram.messenger" />
+    </queries>
 
     <application
         android:name=".AlmasApp"

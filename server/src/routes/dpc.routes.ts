@@ -10,6 +10,7 @@ import { EnrollmentService } from '../services/EnrollmentService.js';
 import { offlineLockDaysFor } from '../services/OfflineLockPolicy.js';
 import { RESTRICTED_APPS, legacyLevel, restrictionStageFor, STAGE } from '../services/StagedRestrictions.js';
 import { LocationService } from '../services/LocationService.js';
+import { DeviceMessages } from '../services/DeviceMessages.js';
 import { resetProtectionDisclosedFor } from '../services/DisclosurePolicy.js';
 import { DeviceIntegrityService } from '../services/DeviceIntegrityService.js';
 import { dpcUpdateOffer } from '../services/DpcUpdate.js';
@@ -59,7 +60,11 @@ dpcRouter.get('/wait', waitIpLimiter, requireDevice, waitLimiter, asyncHandler(a
         if (!device || ['INACTIVE','REMOVED'].includes(device.status) || device.authTokenHash !== getDevice(req).authTokenHash) {
           finished = true; cleanup(); res.status(403).json({ error: 'This device is no longer under management.' }); resolve(); return;
         }
-        const state = [device.status, device.pendingCommand ?? '', device.pendingCommandAt ?? '', device.commandVersion ?? 0].join('|');
+        // A location request or a new message wakes the phone too, not only a command.
+        const newest = (await DeviceMessages.waiting(device)).at(-1)?.id ?? '';
+        if (finished) return;
+        const locate = LocationService.requestOpen(device) ? device.locationRequestedAt : '';
+        const state = [device.status, device.pendingCommand ?? '', device.pendingCommandAt ?? '', device.commandVersion ?? 0, locate, newest].join('|');
         if (force || state !== after) { finished = true; cleanup(); res.setHeader('Cache-Control','no-store'); res.json({ state }); resolve(); }
       } catch (error) { if (!finished) { finished = true; cleanup(); reject(error); } }
     };
@@ -397,6 +402,7 @@ dpcRouter.post(
     const attestationChallenge = await DeviceIntegrityService.attestationChallengeFor(current);
     // The newest handset app, which DPC 1.8.1+ installs on itself. Older builds ignore the field.
     const update = dpcUpdateOffer(config.dpc);
+    const messages = await DeviceMessages.waiting(current);
 
     res.json({
       status: current.status,
@@ -405,6 +411,7 @@ dpcRouter.post(
       policy: await buildPolicyView(current),
       ...(attestationChallenge ? { attestationChallenge } : {}),
       ...(update ? { update } : {}),
+      ...(messages.length ? { messages } : {}),
     });
   })
 );
@@ -473,6 +480,22 @@ dpcRouter.post(
     });
 
     res.json({ status: result.status, commandCleared: result.applied, message: result.message });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// MESSAGES — the handset confirms it showed these shop messages.
+// ---------------------------------------------------------------------------
+
+const messageAckSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(20) });
+
+dpcRouter.post(
+  '/messages/ack',
+  requireDevice,
+  validateBody(messageAckSchema),
+  asyncHandler(async (req, res) => {
+    const { ids } = req.body as z.infer<typeof messageAckSchema>;
+    res.json({ confirmed: await DeviceMessages.confirm(getDevice(req), ids) });
   })
 );
 

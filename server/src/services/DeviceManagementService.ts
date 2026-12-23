@@ -1,4 +1,5 @@
 import { deviceCommandSignal } from './DeviceCommandSignal.js';
+import { DeviceMessages, MESSAGES_SINCE_APP } from './DeviceMessages.js';
 import { repo } from '../db/repositories/index.js';
 import { runInShopTransaction, Tx } from '../db/prisma.js';
 import { Device, DeviceStatus, DeviceActionLog, UserRole } from '../types/index.js';
@@ -473,6 +474,14 @@ export class MockDeviceManagementService implements IDeviceManagementService {
     params: ActorContext & { deviceId: string; title: string; message: string }
   ): Promise<{ success: boolean; queued: boolean; message: string }> {
     const device = await this.requireDevice(params.deviceId);
+    if (!device.authTokenHash) {
+      throw AppError.badRequest('This phone is not connected, so it cannot receive messages.');
+    }
+    if (!DeviceMessages.supported(device)) {
+      throw AppError.badRequest(
+        `This phone's app (${device.dpcVersion}) is too old to show messages. It updates itself; try again when it shows ${MESSAGES_SINCE_APP} or newer.`
+      );
+    }
 
     await this.recordAction({
       deviceId: params.deviceId,
@@ -480,18 +489,18 @@ export class MockDeviceManagementService implements IDeviceManagementService {
       userId: params.userId,
       userName: params.userName,
       action: 'SEND_MESSAGE',
-      reason: `Push notification sent: "${params.title}"`,
+      reason: `Message sent: "${params.title}"`,
       commandPayload: JSON.stringify({ title: params.title, message: params.message }),
-      deviceAck: device.isOnline,
+      // Set only when the phone confirms it showed the message (see DeviceMessages).
+      deviceAck: false,
       ipAddress: params.ipAddress,
     });
+    deviceCommandSignal.notify(device.id);
 
     return {
       success: true,
-      queued: !device.isOnline,
-      message: device.isOnline
-        ? 'Message delivered to the device.'
-        : 'Device is offline. The message will be delivered on reconnect.',
+      queued: true,
+      message: 'Message sent. The phone shows it as soon as it is online.',
     };
   }
 

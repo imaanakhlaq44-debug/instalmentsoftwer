@@ -104,6 +104,19 @@ describe('POST /api/devices/:id/release', () => {
     expect(again.body.error).toMatch(/already been released/i);
   });
 
+  it('wakes a waiting phone at once', async () => {
+    const { deviceId, credential } = await financedDevice();
+    const wait = (after: string) =>
+      anonymous().get('/api/dpc/wait').query({ after }).set('Authorization', credential);
+    const { state } = (await wait('')).body;
+    const waiting = wait(state).then((res) => res.status);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const started = Date.now();
+    await as(ACCOUNTS.dealerAdmin).post(`/api/devices/${deviceId}/release`).send({ reason: 'Returned to the shop' });
+    expect(await waiting).toBe(403);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
   it('cannot be locked once released', async () => {
     const { deviceId } = await financedDevice();
     await release(deviceId);
