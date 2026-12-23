@@ -309,7 +309,7 @@ describe('who sees which controls', () => {
     fireEvent.click(button(/Send message/));
     fireEvent.click(button(/Send to Device/));
 
-    expect(await screen.findByText('Push alert sent to device')).toBeInTheDocument();
+    expect(await screen.findByText('Message sent. The phone shows it as soon as it is online.')).toBeInTheDocument();
     expect(api.to('POST /devices/dev-1/message')[0].body).toEqual({
       title: 'Important Account Notice',
       message: 'Please visit the shop or transfer installment via JazzCash.',

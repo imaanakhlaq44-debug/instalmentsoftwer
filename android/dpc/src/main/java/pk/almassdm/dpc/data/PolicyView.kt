@@ -1,5 +1,6 @@
 package pk.almassdm.dpc.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import pk.almassdm.dpc.admin.StagedRestrictions
 
@@ -135,7 +136,25 @@ data class CheckInResult(
     val attestationChallenge: String? = null,
     /** A newer build of this app to install, when the server announces one. */
     val update: UpdateOffer? = null,
+    /** Messages from the shop this phone has not confirmed showing yet. */
+    val messages: List<ShopMessage> = emptyList(),
 )
+
+/** A message from the shop to the customer. */
+data class ShopMessage(val id: String, val title: String, val text: String) {
+    companion object {
+        /** Entries that are incomplete are dropped: there is nothing to show or confirm. */
+        fun listFrom(json: JSONArray?): List<ShopMessage> = buildList {
+            for (i in 0 until (json?.length() ?: 0)) {
+                val item = json?.optJSONObject(i) ?: continue
+                val id = item.optStringOrNull("id") ?: continue
+                val title = item.optStringOrNull("title") ?: continue
+                val text = item.optStringOrNull("message") ?: continue
+                add(ShopMessage(id, title, text))
+            }
+        }
+    }
+}
 
 /** The answer to an enrolment: the credential, transmitted exactly once. */
 data class EnrollResult(

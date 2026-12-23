@@ -1,6 +1,7 @@
 package pk.almassdm.dpc.net
 
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import pk.almassdm.dpc.BuildConfig
@@ -12,6 +13,7 @@ import pk.almassdm.dpc.data.PendingCommand
 import pk.almassdm.dpc.data.PolicyView
 import pk.almassdm.dpc.data.UpdateOffer
 import pk.almassdm.dpc.data.Prefs
+import pk.almassdm.dpc.data.ShopMessage
 import java.io.BufferedReader
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -77,6 +79,7 @@ class DpcApi(private val baseUrl: String, private val credential: String? = null
             policy = PolicyView.fromJson(json.optJSONObject("policy") ?: JSONObject()),
             attestationChallenge = json.optString("attestationChallenge").takeIf { it.isNotBlank() },
             update = UpdateOffer.fromJson(json.optJSONObject("update")),
+            messages = ShopMessage.listFrom(json.optJSONArray("messages")),
         )
     }
 
@@ -93,6 +96,11 @@ class DpcApi(private val baseUrl: String, private val credential: String? = null
         val body = JSONObject().put("command", command).put("applied", applied)
         if (!applied && !error.isNullOrBlank()) body.put("error", error.take(300))
         request("POST", "commands/ack", body, authenticated = true)
+    }
+
+    /** POST /messages/ack — these shop messages were shown to the customer. */
+    fun acknowledgeMessages(ids: List<String>) {
+        request("POST", "messages/ack", JSONObject().put("ids", JSONArray(ids)), authenticated = true)
     }
 
     /** GET /policy — for a handset that restarted and must re-render without waiting. */

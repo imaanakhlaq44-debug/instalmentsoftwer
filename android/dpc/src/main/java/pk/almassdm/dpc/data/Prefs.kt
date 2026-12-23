@@ -235,6 +235,16 @@ class Prefs(context: Context) {
     /** Used when a handset is released from management. */
     fun clear() = prefs.edit().clear().apply()
 
+    /** Writes everything still waiting to disk now, before this process may be killed. */
+    fun flush() {
+        prefs.edit().commit()
+    }
+
+    /** A notice to show on the lock screen (title, newline, text); gone once the phone is unlocked. */
+    var lockNotice: String?
+        get() = prefs.getString(KEY_LOCK_NOTICE, null)
+        set(value) = prefs.edit().putString(KEY_LOCK_NOTICE, value).apply()
+
     /**
      * The shop released this phone (paid off, or handed back). Set after
      * [clear], so it is the one thing that survives the release: it makes the
@@ -247,6 +257,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val DEFAULT_INTERVAL_SECONDS = 900
+        private const val KEY_LOCK_NOTICE = "lock_notice"
 
         /**
          * WorkManager will not run a periodic job more often than every 15

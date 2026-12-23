@@ -41,7 +41,7 @@ release is 1.5.1.
   |---|---|
   | `INTERNET`, `ACCESS_NETWORK_STATE` | Talking to the server |
   | `RECEIVE_BOOT_COMPLETED` | Restoring the lock after a restart |
-  | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` (1.3+) | One fix per approved recovery request; granted and revoked around it by the app itself as device owner |
+  | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` (1.3+), `ACCESS_BACKGROUND_LOCATION` (1.9.1+) | One fix per approved recovery request; granted for the request and revoked after the report by the app itself as device owner |
   | `POST_NOTIFICATIONS` (1.3+) | Telling the customer their location was shared |
   | `READ_PHONE_STATE` (1.4+) | Reading the handset's own IMEI(s) and serial, to compare with the sale record |
 
@@ -204,8 +204,11 @@ policy. The server sets it only when all of these hold:
 
 1. grants itself the location permission (device owner);
 2. takes one fix, waiting at most 30 s, or uses a last-known fix under 30 min old;
-3. sets the permission back to denied;
-4. reports the fix and shows the customer a notification, in English or Urdu.
+3. reports the fix and shows the customer a notice, in English or Urdu;
+4. sets the permission back to denied, last of all. Android kills the app when
+   that happens. Up to 1.9.0 it was done before the report, so the fix was never
+   sent and the app kept restarting until the request closed (fixed in 1.9.1).
+   With no fix, the permission stays until the request is answered or closes.
 
 The server stores the fix only while that request is still open and still
 allowed, then closes the request. Coordinates are left out of every ordinary

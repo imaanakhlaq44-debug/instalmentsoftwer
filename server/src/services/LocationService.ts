@@ -6,6 +6,8 @@ import { deviceManagementService } from './DeviceManagementService.js';
 import { AuditService } from './AuditService.js';
 import { DEFAULT_POLICY } from './InstallmentMath.js';
 import { AppError } from '../utils/AppError.js';
+import { appAtLeast } from '../utils/appVersion.js';
+import { deviceCommandSignal } from './DeviceCommandSignal.js';
 
 /**
  * Location, for recovering a phone. Nothing else.
@@ -25,6 +27,14 @@ import { AppError } from '../utils/AppError.js';
  */
 
 export const REQUEST_OPEN_HOURS = 24;
+
+/**
+ * The first handset app that can answer safely. Older builds take the location
+ * permission away from themselves before reporting, and Android kills an app
+ * whose permission is revoked: the fix never arrives, and the restarts that
+ * follow delay a lock by minutes. So they are never asked.
+ */
+export const LOCATION_SINCE_APP = '1.9.1';
 
 const RECOVERY_STATUSES = new Set(['LOCKED', 'LOCK_PENDING', 'OVERDUE']);
 
@@ -57,6 +67,13 @@ export class LocationService {
     }
     if (device.status === 'PENDING' || !device.authTokenHash) {
       return { allowed: false, reason: 'This phone has not been connected yet.' };
+    }
+
+    if (!appAtLeast(device.dpcVersion, LOCATION_SINCE_APP)) {
+      return {
+        allowed: false,
+        reason: `This phone's app (${device.dpcVersion}) is too old to be located. It updates itself while unlocked; try again when it shows ${LOCATION_SINCE_APP} or newer.`,
+      };
     }
 
     const p = policy ?? (await repo.devicePolicies.findByDealer(device.dealerId)) ?? ({ ...DEFAULT_POLICY } as DevicePolicy);
@@ -113,6 +130,7 @@ export class LocationService {
       updatedAt: nowIso,
     });
     if (!updated) throw AppError.notFound('Device');
+    deviceCommandSignal.notify(device.id);
 
     await deviceManagementService.recordAction({
       deviceId: device.id,

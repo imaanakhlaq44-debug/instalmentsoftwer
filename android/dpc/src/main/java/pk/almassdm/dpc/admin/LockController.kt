@@ -470,6 +470,7 @@ class LockController(context: Context) {
             // phone is already in the state the server wants it in.
             prefs.lockApplied = false
             prefs.offlineLockSince = 0L
+            prefs.lockNotice = null
             dismissLockScreen()
             return Outcome.Applied
         }
@@ -484,6 +485,7 @@ class LockController(context: Context) {
             // Whatever put the restriction there, it is gone — including a
             // self-lock the phone applied while it could not ask anybody.
             prefs.offlineLockSince = 0L
+            prefs.lockNotice = null
             dismissLockScreen()
             Outcome.Applied
         } catch (e: Exception) {

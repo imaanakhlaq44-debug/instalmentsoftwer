@@ -175,6 +175,9 @@ class LockActivity : AppCompatActivity() {
             !policy.lockMessage.isNullOrBlank() -> policy.lockMessage
             else -> getString(R.string.lock_default_message)
         }
+        val notice = prefs.lockNotice
+        binding.lockNotice.text = notice.orEmpty()
+        binding.lockNotice.visibility = if (notice.isNullOrBlank()) View.GONE else View.VISIBLE
         binding.lockAmount.text = Formatting.amount(this, policy.amountDue)
         binding.lockDueDate.text = Formatting.date(policy.nextDueDate)
         binding.lockShop.text = policy.dealerName ?: "—"
