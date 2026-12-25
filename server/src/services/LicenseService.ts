@@ -219,7 +219,7 @@ export class LicenseService {
     }
 
     throw AppError.badRequest(
-      'You have no device locks left. Each handset needs its own lock, and locks are not returned when a plan is paid off. Buy a pack to enrol more phones.'
+      'You have no device locks left. Each handset needs its own lock, and locks are not returned when a plan is paid off. The shop owner needs to add locks before more phones are enrolled.'
     );
   }
 

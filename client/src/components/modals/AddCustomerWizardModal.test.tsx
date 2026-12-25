@@ -213,6 +213,7 @@ describe('the sale form — a returning customer', () => {
     fill(screen.getByPlaceholderText('35202-1234567-1'), '35202-1234567-1');
 
     expect(await screen.findByText('Returning customer')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(screen.getByLabelText('Full name')).toHaveValue('Muhammad Aslam');
     expect(screen.getByLabelText('Full name')).toHaveAttribute('readonly');
     expect(screen.queryByPlaceholderText('House / Street / City')).not.toBeInTheDocument();
@@ -224,6 +225,23 @@ describe('the sale form — a returning customer', () => {
     await screen.findByText("Now connect the customer's phone");
     // The record on file is used: only the name and CNIC are sent.
     expect(lastSale(api).customer).toEqual({ name: 'Muhammad Aslam', cnic: '35202-1234567-1' });
+  });
+
+  it('waits for a decision on the record, and Reject clears the CNIC', async () => {
+    const { api } = open('DEALER_STAFF', {
+      'GET /customers/sale-helper': helperWith({ name: 'Muhammad Aslam', phonesOnFile: 1, overdueInstallments: 0 }),
+    });
+    await fillEverything();
+    await screen.findByText('Returning customer');
+
+    fireEvent.click(screen.getByRole('button', { name: /Save signed sale/ }));
+    expect((await screen.findAllByText('Accept or reject the record on file first.')).length).toBeGreaterThan(0);
+    expect(api.to('POST /customers')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByPlaceholderText('35202-1234567-1')).toHaveValue('');
+    await waitFor(() => expect(screen.queryByText('Returning customer')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Full name')).toHaveValue('Muhammad Aslam');
   });
 
   it('warns when an earlier phone has overdue installments', async () => {
@@ -249,6 +267,55 @@ describe('the sale form — a returning customer', () => {
 
     expect(await screen.findByPlaceholderText('House / Street / City')).toBeInTheDocument();
     expect(screen.queryByText('Returning customer')).not.toBeInTheDocument();
+  });
+});
+
+describe('the sale form — a mobile number already on file', () => {
+  const OWNER = { name: 'Bilal Khan', cnicMasked: '35202-*****67-1', phones: ['Vivo Y17s'], phonesOnFile: 1, overdueInstallments: 0, outstandingBalance: 30000 };
+  const byPhone = (req: MockRequest) => ({ ...HELPER, phoneOwners: req.query.get('phone') === '03001234567' ? [OWNER] : [] });
+  const TITLE = 'This mobile number is already on file';
+
+  it('shows the record and saves the shared number once accepted', async () => {
+    const { api } = open('DEALER_STAFF', { 'GET /customers/sale-helper': byPhone });
+    await fillEverything();
+
+    expect(await screen.findByText(TITLE)).toBeInTheDocument();
+    expect(screen.getByText('Bilal Khan')).toBeInTheDocument();
+    expect(screen.getByText('Vivo Y17s')).toBeInTheDocument();
+    expect(screen.getByText(/30,000/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await register();
+    await screen.findByText("Now connect the customer's phone");
+    expect(lastSale(api)).toMatchObject({ sharedPhoneAccepted: true, customer: { phone: '0300-1234567', name: 'Muhammad Aslam' } });
+  });
+
+  it('clears the number on Reject, and asks nothing about the next one', async () => {
+    const { api } = open('DEALER_STAFF', { 'GET /customers/sale-helper': byPhone });
+    await fillEverything();
+    await screen.findByText(TITLE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByPlaceholderText('0300-1234567')).toHaveValue('');
+    fill(screen.getByPlaceholderText('0300-1234567'), '0345-9998877');
+    await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+
+    await register();
+    await screen.findByText("Now connect the customer's phone");
+    expect(lastSale(api).sharedPhoneAccepted).toBeUndefined();
+  });
+
+  it('shows the record when only the server notices the number', async () => {
+    let refused = false;
+    open('DEALER_STAFF', {
+      'GET /customers/sale-helper': (req: MockRequest) => (refused ? byPhone(req) : HELPER),
+      'POST /customers': () => { refused = true; return fail(409, 'A customer with this phone number already exists: Bilal Khan.', { code: 'PHONE_ON_FILE' }); },
+    });
+    await fillEverything();
+    await register();
+
+    expect(await screen.findByText(TITLE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
   });
 });
 
@@ -419,7 +486,7 @@ describe('the sale form — sending it', () => {
 
   it('refuses the sale when the shop has no locks left, and keeps everything typed', async () => {
     const refusal =
-      'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. Buy a pack before registering another financed sale.';
+      'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. The shop owner needs to add locks before another financed sale is registered.';
     const { api, onSuccess } = open('DEALER_ADMIN', { 'POST /customers': fail(403, refusal) });
     await fillEverything();
 

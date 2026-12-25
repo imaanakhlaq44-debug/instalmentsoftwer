@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private var splashAnimator: ValueAnimator? = null
     private var paymentFlow=false
     private var pageTitle:TextView?=null
+    private val phoneUsb by lazy { PhoneUsb(this, ::explainUsb) }
     private val preferences by lazy { getSharedPreferences("shop_navigation", MODE_PRIVATE) }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -235,6 +236,7 @@ class MainActivity : AppCompatActivity() {
                 // App pages draw their own Bold Easy header. Keep the native
                 // domain/back bar for external hosted payment pages.
                 toolbar.visibility=if(NavigationPolicy.isInternal(url)) View.GONE else View.VISIBLE
+                phoneUsb.close() // A new page cannot finish the last page's phone setup.
                 if(NavigationPolicy.isInternal(url)) {paymentFlow=false;currentUrl=url!!;pageTitle?.text="ALMAS SDM";CookieManager.getInstance().setAcceptThirdPartyCookies(view,false)}
                 else if(url!=null && NavigationPolicy.isSecureWebPage(url) && (paymentFlow || NavigationPolicy.isGateway(url))) {paymentFlow=true;currentUrl=url;pageTitle?.text=Uri.parse(url).host;pageTitle?.contentDescription="Payment page: ${Uri.parse(url).host}";CookieManager.getInstance().setAcceptThirdPartyCookies(view,true)}
                 else if(url!=null && url!="about:blank") {view.stopLoading();openExternal(url);return}
@@ -244,7 +246,7 @@ class MainActivity : AppCompatActivity() {
                 progress?.visibility=View.GONE; CookieManager.getInstance().flush(); rememberRoute(url)
                 if(NavigationPolicy.isInternal(url) && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                     // A missing script costs print/download help on this page, never the whole app.
-                    for(script in listOf("native_bridge.js","cnic_shim.js"))
+                    for(script in listOf("native_bridge.js","cnic_shim.js","usb_shim.js"))
                         runCatching { assets.open(script).bufferedReader().use { it.readText() } }.getOrNull()?.let { view.evaluateJavascript(it,null) }
                 }
             }
@@ -282,12 +284,30 @@ class MainActivity : AppCompatActivity() {
                 if(mainFrame && NavigationPolicy.isInternal(origin.toString()) && NavigationPolicy.isInternal(browser?.url) && message.type==WebMessageCompat.TYPE_STRING && (message.data=="scan" || message.data?.startsWith("scan:")==true)) startCnicScan(message.data!!.substringAfter(":","ru")) { reply.postMessage(it) }
             }
         }
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            // "Set up phone over USB": see PhoneUsb. Only the shop's own pages can ask.
+            WebViewCompat.addWebMessageListener(web,"AlmasUsb",setOf(BuildConfig.APP_ORIGIN)) { _,message,origin,mainFrame,reply ->
+                if(mainFrame && NavigationPolicy.isInternal(origin.toString()) && NavigationPolicy.isInternal(browser?.url) && message.type==WebMessageCompat.TYPE_STRING) phoneUsb.handle(message.data) { reply.postMessage(it) }
+            }
+            // Before the page's own code: it looks for USB once, when it loads.
+            if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                runCatching { assets.open("usb_shim.js").bufferedReader().use { it.readText() } }.getOrNull()?.let { WebViewCompat.addDocumentStartJavaScript(web,it,setOf(BuildConfig.APP_ORIGIN)) }
+        }
         web.setDownloadListener { url,_,disposition,mime,_ -> download(url,URLUtil.guessFileName(url,disposition,mime),mime) }
         frame.addView(web,FrameLayout.LayoutParams(-1,-1))
         progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progressTintList=android.content.res.ColorStateList.valueOf(mint) }
         frame.addView(progress,FrameLayout.LayoutParams(-1,dp(3)).apply { gravity=Gravity.TOP })
         layout.addView(frame,LinearLayout.LayoutParams(-1,0,1f));root.addView(layout,FrameLayout.LayoutParams(-1,-1))
         web.loadUrl(currentUrl)
+    }
+    /** Why no phone was found, in the words a shopkeeper needs next. */
+    private fun explainUsb(problem:PhoneUsb.Problem) {
+        val (title,text)=when(problem) {
+            PhoneUsb.Problem.NO_USB -> "This phone cannot do it" to "This phone cannot connect to another phone over USB. Use a computer or another phone.\n\nYeh phone cable se doosra phone set nahi kar sakta. Computer ya koi aur phone istemal karein."
+            PhoneUsb.Problem.NO_PHONE -> "No phone found" to "1. Connect both phones with a USB data cable. A charging-only cable will not work.\n2. Pull down the notifications on this phone, open the USB notice and choose “This device” under “USB controlled by”.\n3. Press the button again.\n\nDono phone USB data cable se jorein. Phir is phone ki notification mein USB khol kar “This device” chunein aur button dobara dabayein."
+            PhoneUsb.Problem.NO_DEBUGGING -> "Turn on USB debugging" to "The customer’s phone is connected, but its USB debugging is off. Turn it on in Settings, Developer options, then press the button again.\n\nCustomer ka phone jur gaya hai magar us ka USB debugging band hai. Settings, Developer options mein on karein, phir button dobara dabayein."
+        }
+        if(!isFinishing) AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("OK",null).show()
     }
     private fun rememberRoute(url:String?) { NavigationPolicy.safeRoute(url)?.takeUnless { it.startsWith("/api/") || it.startsWith("/downloads/") || it.startsWith("/ocr/") }?.let { preferences.edit().putString("last_route",it).apply() } }
     private fun showOffline() {
@@ -464,7 +484,7 @@ class MainActivity : AppCompatActivity() {
         runCatching { reply?.invoke(json) }
     }
 
-    override fun onDestroy() {splashAnimator?.cancel();finishFileSelection(null);cnicPhoto?.delete();cnicReply=null;webPermission?.deny();browser?.apply {stopLoading();destroy()};pendingDocument=null;super.onDestroy()}
+    override fun onDestroy() {splashAnimator?.cancel();finishFileSelection(null);cnicPhoto?.delete();cnicReply=null;webPermission?.deny();phoneUsb.destroy();browser?.apply {stopLoading();destroy()};pendingDocument=null;super.onDestroy()}
 }
 
 /** A small native illustration in the same ink/cream/sun visual language. */

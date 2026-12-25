@@ -1,3 +1,4 @@
+import type { CustomerOnFile } from '../components/modals/RecordOnFile.js';
 const API_BASE = '/api';
 
 export const TOKEN_STORAGE_KEY = 'emi_auth_token';
@@ -387,10 +388,12 @@ export class ApiService {
     return this.request<any>(`/customers/${id}`);
   }
 
-  /** What the sale form can fill in: a returning customer by CNIC, recent models, the shop's grace period. */
-  static getSaleHelper(params: { cnic?: string; dealerId?: string } = {}) {
+  /** What the sale form can fill in: a returning customer by CNIC or mobile number, recent models, the shop's grace period. */
+  static getSaleHelper(params: { cnic?: string; phone?: string; dealerId?: string } = {}) {
     return this.request<{
-      customer: { name: string; phonesOnFile: number; overdueInstallments: number } | null;
+      customer: CustomerOnFile | null;
+      /** Customers whose mobile number is the one asked about. */
+      phoneOwners?: CustomerOnFile[];
       recentModels: { brand: string; model: string; ramStorage: string; price: number }[];
       gracePeriodDays: number;
     }>(`/customers/sale-helper${buildQuery(params)}`);

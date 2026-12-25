@@ -42,6 +42,12 @@ targets:
           UIImageRespectsSafeAreaInsets: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # iPad: every orientation, so the app fills the screen and works beside other apps.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Light
         UIStatusBarStyle: UIStatusBarStyleDarkContent
         UIViewControllerBasedStatusBarAppearance: true
@@ -50,7 +56,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: pk.almassdm.shop
         PRODUCT_NAME: AlmasSDM
         PRODUCT_MODULE_NAME: AlmasSDM
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
@@ -70,14 +76,29 @@ targets:
         # The app's product is AlmasSDM.app, not <target name>.app as XcodeGen assumes.
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/AlmasSDM.app/AlmasSDM
         BUNDLE_LOADER: $(TEST_HOST)
+  ShopUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ShopUITests
+    dependencies:
+      - target: Shop
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: pk.almassdm.shop.uitests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
 schemes:
   Shop:
     build:
       targets:
         Shop: all
         ShopTests: [test]
+        ShopUITests: [test]
     test:
       targets:
         - ShopTests
+        - ShopUITests
     archive:
       config: Release
