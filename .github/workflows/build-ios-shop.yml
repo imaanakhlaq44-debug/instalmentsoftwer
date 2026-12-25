@@ -26,6 +26,10 @@ jobs:
   test:
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ['iPhone', 'iPad Pro 13', 'iPad Air 11']
     steps:
       - uses: actions/checkout@v5
       - name: Generate the Xcode project
@@ -37,26 +41,25 @@ jobs:
           sudo xcode-select -s "$xcode" && xcodebuild -version
           brew install xcodegen
           xcodegen generate
-      - name: Build and run the tests on an iPhone and an iPad simulator
+      - name: Build and run the tests on the simulator
         working-directory: ios
+        env:
+          KIND: ${{ matrix.device }}
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project AlmasSDMShop.xcodeproj -scheme Shop -derivedDataPath build \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO | tail -40
-          for kind in 'iPhone' 'iPad Pro 13' 'iPad Air 11'; do
-            device=$(xcrun simctl list devices available -j | jq -r --arg kind "$kind" '[.devices[][] | select(.name | startswith($kind))][0].udid')
-            test -n "$device" && test "$device" != null || { echo "::error::No $kind simulator on this runner"; exit 1; }
-            name=$(echo "$kind" | tr -d ' ')
-            xcodebuild test-without-building -project AlmasSDMShop.xcodeproj -scheme Shop -derivedDataPath build \
-              -destination "id=$device" -resultBundlePath "results/$name.xcresult" CODE_SIGNING_ALLOWED=NO | tail -60
-            xcrun xcresulttool export attachments --path "results/$name.xcresult" --output-path "screens/$name"
-            xcrun simctl shutdown "$device" || true
-          done
+          device=$(xcrun simctl list devices available -j | jq -r --arg kind "$KIND" '[.devices[][] | select(.name | startswith($kind))][0].udid')
+          test -n "$device" && test "$device" != null || { echo "::error::No $KIND simulator on this runner"; exit 1; }
+          xcodebuild test -project AlmasSDMShop.xcodeproj -scheme Shop -resultBundlePath result.xcresult \
+            -destination "id=$device" CODE_SIGNING_ALLOWED=NO | tail -80
+      - name: Collect the screenshots
+        if: always()
+        working-directory: ios
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path screens
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-screens
+          name: screens ${{ matrix.device }}
           path: ios/screens
           if-no-files-found: ignore
 
