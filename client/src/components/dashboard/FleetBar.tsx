@@ -65,7 +65,7 @@ export const FleetBar: React.FC<{ segments: FleetSegment[]; total: number }> = (
       </div>
 
       {/* One state per line. This card sits in a ~230px column, and a two- or
-          three-column legend wrapped "Awaiting QR" onto a second line while
+          three-column legend wrapped "Awaiting setup" onto a second line while
           leaving its count stranded — cramped enough to look broken. */}
       <ul className="mt-4 space-y-1.5">
         {segments.map((s) => (

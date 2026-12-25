@@ -29,7 +29,7 @@ export class PhoneIntakeService {
         // A cancelled intake never had a financial sale. Let its own DPC step
         // down instead of leaving an unassigned phone stuck as Device Owner.
         if (!session.deviceId) return { pending: false, cancelled: true, deviceId: null };
-        throw AppError.badRequest('This phone scan has expired or was cancelled. Generate a new QR.');
+        throw AppError.badRequest('This phone setup has expired or was cancelled. Start it again.');
       }
       if (!report.isDeviceOwner) throw AppError.badRequest('Scan this QR from the Android welcome screen to provision Device Owner.');
       if (report.brand === 'Unknown' || report.model === 'Unknown') throw AppError.badRequest('This phone scan needs Almas DPC 1.6.0 or newer. Use the latest welcome-screen QR.');
@@ -41,7 +41,7 @@ export class PhoneIntakeService {
       }
       const identityHash = crypto.createHash('sha256').update(JSON.stringify({ imeis: [...imeis].sort(), serial })).digest('hex');
       if (session.identityHash && session.identityHash !== identityHash) {
-        throw AppError.conflict('This QR has already been scanned by another phone.');
+        throw AppError.conflict('This setup code has already been used by another phone.');
       }
       if (!session.report) {
         await tx.phoneIntake.update({ where: { id: session.id }, data: {
@@ -57,7 +57,7 @@ export class PhoneIntakeService {
     const session = await tx.phoneIntake.findUnique({ where: { id }, include: { token: true } });
     if (!session || session.dealerId !== dealerId) throw AppError.notFound('Phone scan');
     if (session.deviceId || !session.report || session.token.status !== 'WAITING' || session.token.expiresAt <= new Date()) {
-      throw AppError.badRequest('This phone scan is no longer available. Generate a new QR.');
+      throw AppError.badRequest('This phone setup is no longer available. Start it again.');
     }
     const report = session.report as unknown as PhoneReport;
     if (report.imeis?.length && !report.imeis.includes(device.imei)) {

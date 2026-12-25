@@ -2,6 +2,7 @@ import { Router, Request } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 
+import { config } from '../config.js';
 import { repo, groupBy } from '../db/repositories/index.js';
 import { runInShopTransaction, Tx } from '../db/prisma.js';
 import {
@@ -630,6 +631,7 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
     success: true,
     qrImageDataUrl: qr?.imageDataUrl,
     qrProvisioningReady: qr?.provisioningReady,
+    usb: enrollmentToken ? { token: enrollmentToken.token, serverUrl: config.dpc.serverUrl } : undefined,
     customer: sanitizeCustomer(result.customer, user.role, user.customerId),
     device: result.device ? sanitizeDevice(result.device, user.role) : undefined,
     plan: result.plan,

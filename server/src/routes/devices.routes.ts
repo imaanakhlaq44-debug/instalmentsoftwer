@@ -472,10 +472,10 @@ devicesRouter.post(
       throw AppError.badRequest('This registration was closed. Register the phone as a new sale.');
     }
     if (device.noLock) {
-      throw AppError.badRequest('This phone was sold without a lock, so it has no QR code.');
+      throw AppError.badRequest('This phone was sold without a lock, so it cannot be connected.');
     }
     if (device.status === 'PENDING') {
-      throw AppError.badRequest('This phone is already waiting for its QR scan. Open the QR Enrollment page.');
+      throw AppError.badRequest('This phone is already waiting for setup. Open the Connect phone page.');
     }
     if (!RE_ENROLLABLE.includes(device.status)) {
       throw AppError.badRequest(`A ${device.status.toLowerCase()} device cannot be re-enrolled.`);

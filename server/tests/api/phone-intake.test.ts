@@ -24,6 +24,8 @@ describe('welcome-screen scan before a sale', () => {
     const locks = await repo.deviceLicenses.countAvailable('dealer-1');
     const s = await scan();
     expect(s.qrImageDataUrl).toMatch(/^data:image\/png;base64,/);
+    // USB setup hands the phone exactly what the QR carries.
+    expect(s.usb).toEqual({ token: s.code, serverUrl: 'https://example.invalid/api/dpc' });
     const response = await anonymous().post('/api/dpc/enroll').send({ token: s.code, ...report }).expect(202);
     expect(response.body.intakePending).toBe(true); expect(response.body.deviceToken).toBeUndefined();
     const result = await as(ACCOUNTS.dealerAdmin).get(`/api/enrollment/phone-intakes/${s.id}`).expect(200);

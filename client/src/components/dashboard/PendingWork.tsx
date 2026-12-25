@@ -108,7 +108,7 @@ export function PendingWork({ disabled = false }: { disabled?: boolean }) {
     try {
       await ApiService.closeRegistration(id, { reason, confirmImeiLast4: last4 });
       setConfirmDevice(null);
-      showToast('Pending phone deleted. Its QR no longer works.', 'success');
+      showToast('Pending phone deleted. Its setup code no longer works.', 'success');
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not delete this phone.', 'error');
@@ -275,7 +275,7 @@ export function PendingWork({ disabled = false }: { disabled?: boolean }) {
                     <div className="mt-3 rounded-md border-2 border-rose-300 bg-rose-50 p-3 space-y-2.5">
                       <p className="text-caption font-bold text-rose-900">Delete this pending phone?</p>
                       <ul className="list-disc ps-5 text-caption text-rose-900 space-y-0.5">
-                        <li>The sale is cancelled and its QR code stops working.</li>
+                        <li>The sale is cancelled and its setup code stops working.</li>
                         <li>The same IMEI can be registered again.</li>
                         <li>Its record is kept as history.</li>
                       </ul>

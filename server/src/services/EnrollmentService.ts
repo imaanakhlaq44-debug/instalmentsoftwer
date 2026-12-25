@@ -48,7 +48,7 @@ export class EnrollmentService {
         throw AppError.badRequest('This device is already enrolled and under management.');
       }
       if (device.noLock) {
-        throw AppError.badRequest('This phone was sold without a lock, so it has no QR code.');
+        throw AppError.badRequest('This phone was sold without a lock, so it cannot be connected.');
       }
     }
 
@@ -219,12 +219,12 @@ export class EnrollmentService {
 
     if (tokenRecord.status === 'VERIFYING') throw AppError.badRequest('Enrollment setup is pending on this handset. Continue on the same phone.');
     if (tokenRecord.status === 'ENROLLED') {
-      throw AppError.badRequest('This enrollment code has already been used. Please generate a new QR.');
+      throw AppError.badRequest('This enrollment code has already been used. Please start the phone setup again.');
     }
 
     if (tokenRecord.status === 'EXPIRED' || new Date(tokenRecord.expiresAt) < new Date()) {
       await repo.enrollmentTokens.update(tokenRecord.id, { status: 'EXPIRED' });
-      throw AppError.badRequest('This enrollment code has expired. Please generate a new QR.');
+      throw AppError.badRequest('This enrollment code has expired. Please start the phone setup again.');
     }
 
     // The token's own device binding always wins.
@@ -290,7 +290,7 @@ export class EnrollmentService {
       { status: 'VERIFYING' }
     );
     if (claimed === 0) {
-      throw AppError.conflict('This enrollment code is already being redeemed. Please generate a new QR.');
+      throw AppError.conflict('This enrollment code is already being redeemed. Please start the phone setup again.');
     }
 
     try {

@@ -40,7 +40,7 @@ export function checkPhoneSupport({ brand, android, playStore }: PhoneCheckInput
       level: 'none',
       title: 'No Google Play, so no lock',
       detail:
-        'Phones without Google services (Huawei and Honor models from 2019–2020 onward with AppGallery) cannot be set up by QR. Register it as a sale without a lock.',
+        'Phones without Google services (Huawei and Honor models from 2019–2020 onward with AppGallery) cannot be set up. Register it as a sale without a lock.',
     };
   }
   if (android === '7-') {
@@ -62,7 +62,7 @@ export function checkPhoneSupport({ brand, android, playStore }: PhoneCheckInput
     return {
       level: 'partial',
       title: 'Test this model first',
-      detail: 'Some low-cost Itel phones (Android Go, 1–2 GB RAM) cannot be set up by QR. If tapping 6 times shows no QR scanner, register it without a lock.',
+      detail: 'Some low-cost Itel phones (Android Go, 1–2 GB RAM) cannot run the lock app. If the setup fails, register it without a lock.',
     };
   }
   if (BATTERY_STRICT.has(b)) {

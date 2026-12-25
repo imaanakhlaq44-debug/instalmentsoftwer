@@ -26,6 +26,8 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Self-update (app 1.8.1+): the device owner installs a newer build of itself. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- "Remove this app" on the released screen: without this Android ignores the uninstall request. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!--
       Android 11+ hides other apps from this one unless they are named here. The
@@ -142,6 +144,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+          Setup over a USB cable. DUMP is held by the ADB shell and the system
+          and cannot be granted to an ordinary app, so only a computer or phone
+          the customer's phone has allowed to debug it can start this.
+        -->
+        <activity
+            android:name=".ui.UsbSetupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <receiver
             android:name=".admin.AlmasDeviceAdminReceiver"

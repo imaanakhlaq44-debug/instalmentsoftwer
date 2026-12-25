@@ -48,4 +48,14 @@ class ProvisioningHandoffTest {
     fun `an enrolled phone is left alone`() {
         assertFalse(ProvisioningHandoff.shouldStartEnrollment(true, null, "ABC"))
     }
+
+    @Test
+    fun `usb setup needs device owner, a code and a server`() {
+        val url = "https://example.invalid/api/dpc"
+        assertTrue(ProvisioningHandoff.usbSetupAllowed(true, "ABC", url))
+        assertFalse(ProvisioningHandoff.usbSetupAllowed(false, "ABC", url))
+        assertFalse(ProvisioningHandoff.usbSetupAllowed(true, " ", url))
+        assertFalse(ProvisioningHandoff.usbSetupAllowed(true, "ABC", null))
+        assertFalse(ProvisioningHandoff.usbSetupAllowed(true, "ABC", "file:///x"))
+    }
 }

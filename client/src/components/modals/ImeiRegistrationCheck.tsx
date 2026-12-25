@@ -220,7 +220,7 @@ function CloseRegistrationDialog({
         </div>
 
         <p className="text-caption text-ink-500">
-          If the old app is still on the phone, keep it switched on with internet until it lets go, then factory reset it and scan the new sale's QR.
+          If the old app is still on the phone, keep it switched on with internet until it lets go, then factory reset it and set it up for the new sale.
         </p>
 
         {error && <p role="alert" className="text-body font-semibold text-critical-700">{error}</p>}

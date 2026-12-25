@@ -2,7 +2,7 @@ import { SimpleShopDashboard } from './SimpleShopDashboard.js';
 import { PendingWork } from '../components/dashboard/PendingWork.js';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, QrCode, RefreshCw, ArrowRight, BadgeCheck, Wallet, ShieldAlert, TrendingUp, AlertTriangle, HelpCircle } from 'lucide-react';
+import { Plus, Usb, RefreshCw, ArrowRight, BadgeCheck, Wallet, ShieldAlert, TrendingUp, AlertTriangle, HelpCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { ApiService } from '../services/api.js';
 import { AddCustomerWizardModal } from '../components/modals/AddCustomerWizardModal.js';
@@ -129,7 +129,7 @@ const CustomerDashboardPage: React.FC = () => {
     { key: 'active', label: 'Active', count: stats?.activeDevices ?? 0, status: 'ACTIVE', tone: 'positive' },
     { key: 'overdue', label: 'Overdue', count: stats?.overdueDevices ?? 0, status: 'OVERDUE', tone: 'caution' },
     { key: 'locked', label: 'Locked', count: stats?.lockedDevices ?? 0, status: 'LOCKED', tone: 'critical' },
-    { key: 'pending', label: 'Awaiting QR', count: stats?.pendingDevices ?? 0, status: 'PENDING', tone: 'accent' },
+    { key: 'pending', label: 'Awaiting setup', count: stats?.pendingDevices ?? 0, status: 'PENDING', tone: 'accent' },
     { key: 'inactive', label: 'Inactive', count: stats?.inactiveDevices ?? 0, status: 'INACTIVE', tone: 'neutral' },
   ];
 
@@ -171,7 +171,7 @@ const CustomerDashboardPage: React.FC = () => {
           )}
           {isStaff && (
             <button type="button" onClick={() => navigate('/enrollment')} className="btn-secondary">
-              <QrCode className="h-4 w-4" aria-hidden="true" /> Provision a handset
+              <Usb className="h-4 w-4" aria-hidden="true" /> Connect phone
             </button>
           )}
           {isStaff && (

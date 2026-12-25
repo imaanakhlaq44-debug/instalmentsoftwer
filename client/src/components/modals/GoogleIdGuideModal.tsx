@@ -355,7 +355,7 @@ export const GoogleIdGuideModal: React.FC<GoogleIdGuideModalProps> = ({
               <p>
                 Android <strong>15+</strong> enforces Google&apos;s hardened Factory Reset Protection against repeated
                 resets. Older phones (<strong>Android 8–10</strong> or older firmware) may only get legacy or weaker OEM
-                protection — Almas SDM automatically verifies after every QR scan and raises an{' '}
+                protection — Almas SDM automatically verifies after every phone setup and raises an{' '}
                 <strong className="inline-flex items-center gap-1 text-rose-700">
                   <ShieldAlert className="h-3 w-3 inline" aria-hidden="true" /> FRP Refused
                 </strong>{' '}

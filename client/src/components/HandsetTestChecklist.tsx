@@ -18,7 +18,7 @@ const RESULTS = ['Pass', 'Fail', 'Not tested'];
 const BEFORE_YOU_START = [
   'Factory reset the phone first.',
   'Connect the phone to Wi-Fi.',
-  'Open QR Enrollment on the dashboard and keep its QR ready to scan.',
+  'Open Connect phone on the dashboard and keep a USB data cable ready.',
   'The location step needs lock app version 1.5.2 or newer.',
 ];
 const TITLE = 'Phone test checklist';

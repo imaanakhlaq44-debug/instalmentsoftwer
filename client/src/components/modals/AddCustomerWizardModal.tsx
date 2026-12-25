@@ -16,6 +16,8 @@ import { installmentPreview } from '../../utils/installmentPreview.js';
 import { CnicScanButton, cnicBridge } from './CnicScanButton.js';
 import { CnicOcrButton } from './CnicOcrButton.js';
 import { PhoneIntakeScan } from './PhoneIntakeScan.js';
+import { UsbSetup } from './UsbSetup.js';
+import { setupMethod } from '../../utils/setupMethod.js';
 import { ImeiRegistrationCheck } from './ImeiRegistrationCheck.js';
 import { CustomerPhotoPicker } from '../customers/CustomerPhotoPicker.js';
 import {
@@ -353,7 +355,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
   const handleCreate = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (inFlight.current || createdResult) return;
-    if (phoneScanPending) { showToast('Wait for the phone details or cancel the phone scan before registering.', 'error'); return; }
+    if (phoneScanPending) { showToast('Wait for the phone details or cancel the phone setup before registering.', 'error'); return; }
     const problems = validateSale(formData, { returningCustomer: !!returning });
     if (Object.keys(problems).length > 0) {
       showProblems(problems);
@@ -436,7 +438,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
 
   // --------------------------------------------------------------- the form
 
-  const submitLabel = submitting ? 'Saving sale…' : phoneIntakeId || noLock ? 'Save signed sale' : 'Save signed sale & show QR';
+  const submitLabel = submitting ? 'Saving sale…' : phoneIntakeId || noLock ? 'Save signed sale' : 'Save signed sale & connect phone';
 
   return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto bg-paper-100 animate-fade-in" role="dialog" aria-modal="true" aria-label="New sale">
@@ -792,7 +794,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                   <p className="mt-0.5">{support.detail}</p>
                   {noLock && (
                     <p className="mt-1.5 font-bold">
-                      No lock will be used and no QR is needed. Take a larger advance or a guarantor for this sale.
+                      No lock will be used and no phone setup is needed. Take a larger advance or a guarantor for this sale.
                     </p>
                   )}
                 </div>
@@ -1031,7 +1033,8 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                 <div className="space-y-4" role="status">
                   <p className="flex items-center gap-2 font-bold text-positive-700"><CheckCircle2 className="h-5 w-5 shrink-0" /> Sale and signed agreement saved.</p>
                   {phoneIntakeId && <p className="text-caption">{connectionConfirmed ? 'Phone connected and setup confirmed.' : 'Phone details saved. Finish Android setup on the phone; connection confirmation is pending.'}</p>}
-                  {!phoneIntakeId && !noLock && <div className="space-y-3">
+                  {!setupMethod.qr && !phoneIntakeId && !noLock && createdResult.usb && <div><p className="font-bold">Now connect the customer's phone</p><UsbSetup {...createdResult.usb} /></div>}
+                  {setupMethod.qr && !phoneIntakeId && !noLock && <div className="space-y-3">
                     <p className="font-bold">Scan this QR on the customer's phone</p>
                     {createdResult.qrImageDataUrl && <button type="button" className="mx-auto block rounded-lg bg-white p-2" onClick={() => setQrFull(true)} aria-label="Show QR full screen"><img className="mx-auto aspect-square w-56 max-w-full" src={createdResult.qrImageDataUrl} alt="QR code to scan on the new phone" /><span className="mt-2 flex items-center justify-center gap-1 text-caption"><Maximize2 className="h-3 w-3" /> Full screen</span></button>}
                     {createdResult.qrProvisioningReady === false && <p role="alert" className="text-caption text-critical-700">The app download is not set up on this server, so this QR cannot install the app yet.</p>}
@@ -1071,7 +1074,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
 
       </form>
 
-      {qrFull && !phoneIntakeId && createdResult?.qrImageDataUrl && <div role="dialog" aria-label="QR code, full screen" aria-modal="true" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-white p-4"><img src={createdResult.qrImageDataUrl} alt="QR code to scan on the new phone, full screen" className="aspect-square w-[min(90vw,80vh)]" /><button type="button" className="btn-secondary" onClick={() => setQrFull(false)}>Close QR</button></div>}
+      {setupMethod.qr && qrFull && !phoneIntakeId && createdResult?.qrImageDataUrl && <div role="dialog" aria-label="QR code, full screen" aria-modal="true" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-white p-4"><img src={createdResult.qrImageDataUrl} alt="QR code to scan on the new phone, full screen" className="aspect-square w-[min(90vw,80vh)]" /><button type="button" className="btn-secondary" onClick={() => setQrFull(false)}>Close QR</button></div>}
       <GoogleIdGuideModal
         isOpen={showGoogleIdGuide}
         onClose={() => setShowGoogleIdGuide(false)}
