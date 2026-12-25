@@ -151,3 +151,16 @@ jobs:
           local-dir: ./site/dist/
           server-dir: ${{ vars.SITE_FTP_DIR || '/public_html/' }}
           dangerous-clean-slate: false
+
+      # Tells Bing and the other IndexNow engines which pages may have changed.
+      # Copilot reads Bing's index, so this is the short way into it. Google
+      # does not use IndexNow; it reads the sitemap. Only after a real change,
+      # not on the nightly run, and it can never fail a deploy.
+      - name: Tell IndexNow
+        if: github.event_name != 'schedule'
+        continue-on-error: true
+        run: |
+          key=$(basename "$(ls site/public | grep -E '^[0-9a-f]{32}\.txt$' | head -1)" .txt)
+          grep -oE '<loc>https://almassdm\.pro/[^<]*' site/public/sitemap.xml | sed 's/<loc>//' | grep -v /rentwise/ \
+            | jq -R . | jq -s --arg key "$key" '{host: "almassdm.pro", key: $key, urlList: .}' \
+            | curl -sS --fail-with-body -m 30 -H 'Content-Type: application/json; charset=utf-8' -d @- https://api.indexnow.org/indexnow
