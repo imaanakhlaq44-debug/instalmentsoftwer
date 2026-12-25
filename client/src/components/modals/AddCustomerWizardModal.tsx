@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext.js';
 import { GoogleIdGuideModal } from './GoogleIdGuideModal.js';
 import { SignaturePad } from '../contract/SignaturePad.js';
 import { installmentPreview } from '../../utils/installmentPreview.js';
+import { RecordOnFile, type CustomerOnFile } from './RecordOnFile.js';
 import { CnicScanButton, cnicBridge } from './CnicScanButton.js';
 import { CnicOcrButton } from './CnicOcrButton.js';
 import { PhoneIntakeScan } from './PhoneIntakeScan.js';
@@ -47,7 +48,6 @@ interface Props {
 }
 
 type RecentModel = { brand: string; model: string; ramStorage: string; price: number };
-type Returning = { name: string; phonesOnFile: number; overdueInstallments: number };
 
 const MONTH_CHOICES = [3, 6, 9, 12];
 const ADVANCE_CHOICES = [20, 25, 30];
@@ -88,7 +88,15 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
   const [frpConfigured, setFrpConfigured] = useState<boolean | null>(null);
   const [showGoogleIdGuide, setShowGoogleIdGuide] = useState(false);
   const [recentModels, setRecentModels] = useState<RecentModel[]>([]);
-  const [returning, setReturning] = useState<Returning | null>(null);
+  // A repeated CNIC or mobile number shows the earlier record, and waits for
+  // the counter to accept or reject it.
+  const [cnicMatch, setCnicMatch] = useState<CustomerOnFile | null>(null);
+  const [cnicAccepted, setCnicAccepted] = useState(false);
+  const returning = cnicAccepted ? cnicMatch : null;
+  const [phoneMatches, setPhoneMatches] = useState<CustomerOnFile[]>([]);
+  const [phoneAccepted, setPhoneAccepted] = useState(false);
+  // Bumped when the server refuses the sale for a number already on file.
+  const [phoneRecheck, setPhoneRecheck] = useState(0);
   const [lookingUp, setLookingUp] = useState(false);
   // The customer's photo, as a shrunk JPEG data URL. Optional.
   const [photo, setPhoto] = useState<string | null>(null);
@@ -200,32 +208,18 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
   // A full CNIC is looked up: a customer already on file needs nothing else typed.
   const cnicDigits = formData.customerCnic.replace(/\D/g, '');
   useEffect(() => {
-    if (cnicDigits.length !== 13 || noDealer) {
-      setReturning(null);
-      return;
-    }
+    setCnicMatch(null);
+    setCnicAccepted(false);
+    if (cnicDigits.length !== 13 || noDealer) return;
     let cancelled = false;
     setLookingUp(true);
     const timer = setTimeout(() => {
       ApiService.getSaleHelper({ cnic: cnicDigits, dealerId: dealerParam })
         .then((res) => {
           if (cancelled) return;
-          const found = res?.customer ?? null;
-          setReturning(found);
-          if (found) {
-            setFormData((prev) => ({ ...prev, customerName: found.name }));
-            setErrors((prev) => {
-              const next = { ...prev };
-              for (const f of ['customerName', 'customerPhone', 'customerAddress', 'emergencyName', 'emergencyPhone'] as const) {
-                delete next[f];
-              }
-              return next;
-            });
-          }
+          setCnicMatch(res?.customer ?? null);
         })
-        .catch(() => {
-          if (!cancelled) setReturning(null);
-        })
+        .catch(() => undefined)
         .finally(() => {
           if (!cancelled) setLookingUp(false);
         });
@@ -236,6 +230,61 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
       setLookingUp(false);
     };
   }, [cnicDigits, dealerParam, noDealer]);
+
+  const acceptCnic = () => {
+    if (!cnicMatch) return;
+    setCnicAccepted(true);
+    setFormData((prev) => ({ ...prev, customerName: cnicMatch.name }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      for (const f of ['customerCnic', 'customerName', 'customerPhone', 'customerAddress', 'emergencyName', 'emergencyPhone'] as const) {
+        delete next[f];
+      }
+      return next;
+    });
+  };
+  const rejectCnic = () => {
+    // A name filled in from the rejected record goes with it; a typed one stays.
+    if (cnicAccepted) setField('customerName', '');
+    setField('customerCnic', '');
+    document.getElementById('sale-customerCnic')?.focus();
+  };
+
+  // A full mobile number is looked up the same way: 0300…, 92300… and +92300… are one number.
+  const phoneDigits = formData.customerPhone.replace(/\D/g, '').replace(/^92/, '0');
+  useEffect(() => {
+    setPhoneMatches([]);
+    setPhoneAccepted(false);
+    if (phoneDigits.length !== 11 || cnicMatch || noDealer) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      ApiService.getSaleHelper({ phone: phoneDigits, dealerId: dealerParam })
+        .then((res) => {
+          if (!cancelled) setPhoneMatches(res?.phoneOwners ?? []);
+        })
+        // Offline or refused: the server asks again when the sale is saved.
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phoneDigits, cnicMatch, dealerParam, noDealer, phoneRecheck]);
+
+  const acceptPhone = () => {
+    setPhoneAccepted(true);
+    setErrors((prev) => { const next = { ...prev }; delete next.customerPhone; return next; });
+  };
+  const rejectPhone = () => {
+    setField('customerPhone', '');
+    document.getElementById('sale-customerPhone')?.focus();
+  };
+
+  /** A record on screen that nobody has accepted or rejected yet. */
+  const undecided: SaleErrors = {
+    ...(cnicMatch && !cnicAccepted ? { customerCnic: 'Accept or reject the record on file first.' } : {}),
+    ...(phoneMatches.length > 0 && !phoneAccepted ? { customerPhone: 'Accept or reject the record on file first.' } : {}),
+  };
 
   /** Updates one box and clears its error, so the red goes away as the shop fixes it. */
   const setField = <K extends keyof typeof formData>(key: K, value: (typeof formData)[K]) => {
@@ -338,7 +387,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
         noLock,
   });
   const previewInput = JSON.stringify(salePayload());
-  const previewReady = !noDealer && !phoneScanPending && Object.keys(validateSale(formData, { returningCustomer: !!returning })).length === 0;
+  const previewReady = !noDealer && !phoneScanPending && Object.keys(undecided).length === 0 && Object.keys(validateSale(formData, { returningCustomer: !!returning })).length === 0;
   useEffect(() => {
     if (createdResult) return;
     let cancelled = false;
@@ -356,7 +405,8 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
     e?.preventDefault();
     if (inFlight.current || createdResult) return;
     if (phoneScanPending) { showToast('Wait for the phone details or cancel the phone setup before registering.', 'error'); return; }
-    const problems = validateSale(formData, { returningCustomer: !!returning });
+    // An undecided record comes first: accepting it can make the other boxes unnecessary.
+    const problems = Object.keys(undecided).length > 0 ? undecided : validateSale(formData, { returningCustomer: !!returning });
     if (Object.keys(problems).length > 0) {
       showProblems(problems);
       return;
@@ -372,7 +422,7 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
 
 
       await saveChain.current.catch(()=>undefined);
-      const res = await ApiService.createCustomerWithDevice({ ...salePayload(), ...(draftVersion.current>0?{draftId:draftId.current}:{}), agreement: {
+      const res = await ApiService.createCustomerWithDevice({ ...salePayload(), ...(!returning && phoneAccepted ? { sharedPhoneAccepted: true } : {}), ...(draftVersion.current>0?{draftId:draftId.current}:{}), agreement: {
         signerName: formData.customerName.trim(), signatureImage: signature, declarationAccepted: true,
         termsVersion: agreement.termsVersion, fingerprint: agreement.fingerprint,
       } });
@@ -388,6 +438,10 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
         // Show who holds the IMEI, and the owner's way out, next to the field.
         setImeiRecheck((n) => n + 1);
         showProblems({ imei: 'This IMEI is already registered.' }, err.message);
+      } else if (err instanceof ApiError && err.code === 'PHONE_ON_FILE') {
+        // Show whose number it is, with Accept and Reject, next to the field.
+        setPhoneRecheck((n) => n + 1);
+        showProblems({ customerPhone: 'Accept or reject the record on file first.' }, err.message);
       } else if (Object.keys(serverErrors).length > 0) {
         showProblems(serverErrors, Object.values(serverErrors)[0]);
       } else {
@@ -507,29 +561,18 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                 {lookingUp && <p className="mt-1.5 text-caption text-ink-400">Checking your customers…</p>}
               </div>
 
-              {returning && (
-                <div role="status" className="rounded-md border-2 border-ink-900 bg-mint-100 p-4">
-                  <div className="flex items-start gap-3">
-                    <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-positive-700" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-extrabold text-ink-900">Returning customer</p>
-                      <p className="mt-0.5 text-lede font-black text-ink-900" data-i18n-skip>{returning.name}</p>
-                      <p className="mt-1 text-caption text-ink-700">
-                        <span>{returning.phonesOnFile}</span> <span>phone(s) already with your shop.</span>{' '}
-                        <span>Address and numbers are on file — nothing to retype.</span>
-                      </p>
-                      {returning.overdueInstallments > 0 && (
-                        <p className="mt-2 flex items-start gap-1.5 rounded-md border-2 border-caution-200 bg-caution-50 p-2 text-caption font-semibold text-caution-700">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>
-                            <span>{returning.overdueInstallments}</span>{' '}
-                            <span>installment(s) overdue on an earlier phone. Check before selling another.</span>
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
+              {cnicMatch && (
+                <RecordOnFile
+                  id="sale-cnicRecord"
+                  title="Returning customer"
+                  hint={cnicAccepted
+                    ? 'Address and numbers are on file — nothing to retype.'
+                    : 'This CNIC is already on file. Accept to sell this customer another phone, or reject to type another CNIC.'}
+                  records={[cnicMatch]}
+                  accepted={cnicAccepted}
+                  onAccept={acceptCnic}
+                  onReject={rejectCnic}
+                />
               )}
 
               <div>
@@ -576,6 +619,22 @@ export const AddCustomerWizardModal: React.FC<Props> = ({ onClose, onSuccess, st
                       />
                       {fieldError('customerPhone')}
                     </div>
+
+                    {phoneMatches.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <RecordOnFile
+                          id="sale-phoneRecord"
+                          title="This mobile number is already on file"
+                          hint={phoneAccepted
+                            ? 'This number will be saved for the new customer too.'
+                            : 'Accept to use this number for the new customer too, or reject to type another number. If this is the same person, check the CNIC.'}
+                          records={phoneMatches}
+                          accepted={phoneAccepted}
+                          onAccept={acceptPhone}
+                          onReject={rejectPhone}
+                        />
+                      </div>
+                    )}
 
                     <div className="sm:col-span-2">
                       <label htmlFor="sale-customerAddress" className="field-label">Home address</label>
