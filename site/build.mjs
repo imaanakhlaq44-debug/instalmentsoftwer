@@ -360,7 +360,7 @@ function homeJsonLd() {
           'Customer agreement in Urdu or English, signed on screen',
           '80mm thermal receipts',
           'A login for every salesman, with a full record',
-          'QR-code enrolment of a new handset at the counter',
+          'USB-cable setup of a new handset at the counter',
         ],
         publisher: { '@id': `${SITE_URL}/#org` },
         offers: {
