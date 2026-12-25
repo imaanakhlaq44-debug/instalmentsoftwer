@@ -49,7 +49,14 @@ final class ScreenTests: XCTestCase {
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 20))
         XCTAssertEqual(web.frame.width, app.windows.firstMatch.frame.width, accuracy: 1)
-        sleep(8) // The live sign-in page; the test does not depend on the network, the picture does.
+        // The live sign-in page. An empty page here is what a reviewer would see, so it fails the test.
+        let opened = Date()
+        let password = web.secureTextFields.firstMatch
+        let shown = password.waitForExistence(timeout: 90)
+        print("SIGN-IN FORM shown=\(shown) after \(Int(Date().timeIntervalSince(opened))) s")
+        if !shown { keep("sign-in-empty") }
+        XCTAssertTrue(shown, "The sign-in form appears")
+        sleep(1)
         keep("sign-in-portrait")
         guard isPad else { return }
         XCUIDevice.shared.orientation = .landscapeLeft
