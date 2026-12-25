@@ -37,14 +37,28 @@ jobs:
           sudo xcode-select -s "$xcode" && xcodebuild -version
           brew install xcodegen
           xcodegen generate
-      - name: Build and run the unit tests on a simulator
+      - name: Build and run the tests on an iPhone and an iPad simulator
         working-directory: ios
         run: |
           set -o pipefail
-          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          test -n "$device" && test "$device" != null || { echo "::error::No iPhone simulator on this runner"; exit 1; }
-          xcodebuild test -project AlmasSDMShop.xcodeproj -scheme Shop \
-            -destination "id=$device" CODE_SIGNING_ALLOWED=NO | tail -80
+          xcodebuild build-for-testing -project AlmasSDMShop.xcodeproj -scheme Shop -derivedDataPath build \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO | tail -40
+          for kind in 'iPhone' 'iPad Pro 13' 'iPad Air 11'; do
+            device=$(xcrun simctl list devices available -j | jq -r --arg kind "$kind" '[.devices[][] | select(.name | startswith($kind))][0].udid')
+            test -n "$device" && test "$device" != null || { echo "::error::No $kind simulator on this runner"; exit 1; }
+            name=$(echo "$kind" | tr -d ' ')
+            xcodebuild test-without-building -project AlmasSDMShop.xcodeproj -scheme Shop -derivedDataPath build \
+              -destination "id=$device" -resultBundlePath "results/$name.xcresult" CODE_SIGNING_ALLOWED=NO | tail -60
+            xcrun xcresulttool export attachments --path "results/$name.xcresult" --output-path "screens/$name"
+            xcrun simctl shutdown "$device" || true
+          done
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screens
+          path: ios/screens
+          if-no-files-found: ignore
 
   upload:
     if: github.event_name == 'workflow_dispatch' && inputs.upload
