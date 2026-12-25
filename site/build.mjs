@@ -254,15 +254,40 @@ function seoTags({ file, title, description, noindex = false, lang = 'en' }) {
  * Home › page, for every page but the home page. Google shows it in place of
  * the raw URL in results, which reads better than "/imei-block.html".
  */
-function breadcrumbJsonLd({ file, name, lang = 'en' }) {
+function breadcrumbJsonLd({ file, name, lang = 'en', article = false }) {
   if (file === 'index.html') return '';
   return jsonLd({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: lang === 'ur' ? 'ہوم' : 'Home', item: pageUrl('index.html', lang) },
-      { '@type': 'ListItem', position: 2, name, item: pageUrl(file, lang) },
+      ...(article
+        ? [{ '@type': 'ListItem', position: 2, name: lang === 'ur' ? 'بلاگ' : 'Blog', item: pageUrl('blog.html', lang) }]
+        : []),
+      { '@type': 'ListItem', position: article ? 3 : 2, name, item: pageUrl(file, lang) },
     ],
+  });
+}
+
+/**
+ * A blog article: a page whose meta comment has `article: <date published>`,
+ * and `updated: <date>` once its text has really changed. The same dates are
+ * printed under its heading.
+ */
+function articleJsonLd({ file, title, description, lang, meta }) {
+  const org = { '@type': 'Organization', '@id': `${SITE_URL}/#org`, name: 'Almas SDM', url: `${SITE_URL}/` };
+  return jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    inLanguage: lang,
+    datePublished: meta.article,
+    dateModified: meta.updated ?? meta.article,
+    image: `${SITE_URL}/og-image.png`,
+    mainEntityOfPage: pageUrl(file, lang),
+    author: org,
+    publisher: org,
   });
 }
 
@@ -462,7 +487,9 @@ async function build() {
         meta[key] = meta[`${key}Ur`];
       }
     }
-    const body = localize(raw.replace(/<!--\s*meta[\s\S]*?-->/, '').trim(), lang, file, pages);
+    // The blog's pages share one stylesheet, written into each of them.
+    const css = meta.page === 'blog' ? `<style>\n${await readFile(path.join(SRC, 'article.css'), 'utf8')}</style>\n` : '';
+    const body = css + localize(raw.replace(/<!--\s*meta[\s\S]*?-->/, '').trim(), lang, file, pages);
 
     // A page with `layout: home` wears the home page's own design: its head,
     // styles, header, footer and language toggle are lifted from index.html at
@@ -480,7 +507,8 @@ async function build() {
       const noindex = meta.robots === 'noindex';
       const seo = [
         seoTags({ file, title, description, noindex, lang }),
-        noindex ? '' : breadcrumbJsonLd({ file, name: meta.crumb ?? meta.title ?? 'Almas SDM', lang }),
+        noindex ? '' : breadcrumbJsonLd({ file, name: meta.crumb ?? meta.title ?? 'Almas SDM', lang, article: Boolean(meta.article) }),
+        meta.article ? articleJsonLd({ file, title: meta.title, description, lang, meta }) : '',
         faqJsonLd(body),
       ].filter(Boolean).join('\n    ');
       const shell = (part) =>
