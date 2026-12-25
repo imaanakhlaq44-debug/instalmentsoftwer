@@ -34,7 +34,7 @@ import {
   HelpCircle,
   Wallet,
   CalendarPlus,
-  QrCode,
+  Usb,
   Receipt,
   Trash2,
 } from 'lucide-react';
@@ -264,7 +264,7 @@ export const DeviceDetailPage: React.FC = () => {
     try {
       setActionProcessing(true);
       await ApiService.reEnrollDevice(device.id, { reason: reEnrollReason });
-      showToast('Ready for a new QR. Scan it on the reset phone.', 'success');
+      showToast('Ready. Connect the reset phone with a USB cable.', 'success');
       setShowReEnrollModal(false);
       navigate(`/enrollment?device=${device.id}`);
     } catch (err: any) {
@@ -423,7 +423,7 @@ export const DeviceDetailPage: React.FC = () => {
     : isRemoved
     ? { title: 'Removed', detail: 'This phone is no longer managed.', tone: 'bg-paper-200 border-paper-400' }
     : isPending
-    ? { title: 'Setup not finished', detail: 'The phone has not been connected yet. Scan the QR code on the phone to finish setup.', tone: 'bg-amber-50 border-amber-300' }
+    ? { title: 'Setup not finished', detail: 'The phone has not been connected yet. Connect it with a USB cable to finish setup.', tone: 'bg-amber-50 border-amber-300' }
     : device.status === 'LOCKED'
     ? { title: 'Locked', detail: 'The customer cannot use the phone. Emergency calls still work.', tone: 'bg-rose-50 border-rose-300' }
     : device.status === 'LOCK_PENDING'
@@ -576,9 +576,9 @@ export const DeviceDetailPage: React.FC = () => {
             )}
             {isPending && !device.noLock && (
               <ActionCard
-                icon={QrCode}
-                label="Show setup QR"
-                help="Setup is not finished. Open the QR code and scan it on this phone."
+                icon={Usb}
+                label="Connect phone"
+                help="Setup is not finished. Connect this phone with a USB cable."
                 onClick={() => navigate(`/enrollment?device=${device.id}`)}
               />
             )}
@@ -652,7 +652,7 @@ export const DeviceDetailPage: React.FC = () => {
         <div className="p-4 bg-paper-100 border-2 border-paper-300 rounded-lg">
           <p className="text-xs font-extrabold text-ink-900">Sold without a lock</p>
           <p className="text-xs text-ink-700 mt-1 leading-relaxed">
-            This phone cannot run the lock app, so it has no QR code and cannot be locked or restricted.
+            This phone cannot run the lock app, so it cannot be locked or restricted.
             Installments, payments, reminders and the signed agreement work as for any other sale.
           </p>
         </div>
@@ -1325,14 +1325,14 @@ export const DeviceDetailPage: React.FC = () => {
               <h3 className="text-title font-extrabold text-slate-900">Re-enroll this phone</h3>
               <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Use this when <strong>{device.brand} {device.model}</strong> was factory reset and the lock app is
-                gone. It gets a fresh QR on the same lock, so no new lock is used.
+                gone. It is set up again on the same lock, so no new lock is used.
               </p>
             </div>
 
             <ol className="p-3 rounded-xl bg-slate-50 border-2 border-slate-200 text-sm text-slate-800 space-y-1.5 list-decimal ps-8">
-              <li>Factory reset the phone again and stop on the first Welcome screen.</li>
-              <li>Do not add a Google account or finish setup.</li>
-              <li>Tap 6 times, connect Wi-Fi and scan the new QR.</li>
+              <li>Start the reset phone and skip every account sign-in.</li>
+              <li>If an account was added, remove it or factory reset the phone again.</li>
+              <li>Connect Wi-Fi, then set the phone up with a USB cable.</li>
             </ol>
 
             {isLocked && (
@@ -1364,7 +1364,7 @@ export const DeviceDetailPage: React.FC = () => {
                 disabled={actionProcessing || reEnrollReason.trim().length < 5}
                 className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md"
               >
-                {actionProcessing ? 'Working...' : 'Re-enroll and show QR'}
+                {actionProcessing ? 'Working...' : 'Re-enroll and connect'}
               </button>
             </div>
           </div>

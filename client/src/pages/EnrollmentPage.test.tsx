@@ -1,12 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { EnrollmentPage } from './EnrollmentPage.js';
 import { mockApi, renderPage, fail, paged } from '../test/harness.js';
 import type { UserRole } from '../types/index.js';
+import { setupMethod } from '../utils/setupMethod.js';
+
+const cable = vi.hoisted(() => ({ setUp: vi.fn() }));
+vi.mock('../services/usbSetup.js', async (original) => ({
+  ...(await original<typeof import('../services/usbSetup.js')>()),
+  usbSetupSupported: () => true,
+  setUpPhoneOverUsb: cable.setUp,
+}));
 
 /**
- * The enrolment QR page: pick the phone being sold, show its QR.
+ * Pick the phone being sold, then connect it: over a USB cable, or with a QR
+ * when `setupMethod.qr` is on.
  *
  * (The countdown arithmetic has its own unit test in EnrollmentPage.test.ts.)
  */
@@ -22,6 +31,7 @@ const qrFor = (extra: Record<string, unknown> = {}) => ({
   token: { token: 'ENR-7K2M-QX', expiresAt: inMinutes(120) },
   qrImageDataUrl: 'data:image/png;base64,QR',
   qrProvisioningReady: true,
+  usb: { token: 'ENR-7K2M-QX', serverUrl: 'https://shop.test/api/dpc' },
   ...extra,
 });
 
@@ -46,7 +56,51 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
+afterEach(() => {
+  setupMethod.qr = false;
+});
+
+describe('connecting a phone with a USB cable', () => {
+  const tick = 'The customer knows this phone can be locked if installments are not paid, and has agreed.';
+
+  it('shows nothing about a QR and does not ask for old codes', async () => {
+    const api = open('DEALER_STAFF');
+    fireEvent.click(await screen.findByRole('button', { name: /Samsung Galaxy A15/ }));
+
+    expect(await screen.findByRole('button', { name: 'Set up phone over USB' })).toBeDisabled();
+    expect(screen.queryByText(/\bQR\b/)).not.toBeInTheDocument();
+    expect(screen.queryByAltText(QR_ALT)).not.toBeInTheDocument();
+    expect(api.to('GET /enrollment/tokens')).toHaveLength(0);
+  });
+
+  it('sets up the chosen phone with its own code and says when it has connected', async () => {
+    cable.setUp.mockImplementation(async ({ onStep }) => { onStep('done'); return true; });
+    const api = open('DEALER_STAFF');
+    fireEvent.click(await screen.findByRole('button', { name: /Infinix Hot 40/ }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: tick }));
+    api.on('GET /devices', paged([WAITING[0]]));
+    fireEvent.click(screen.getByRole('button', { name: 'Set up phone over USB' }));
+
+    expect(await screen.findByText(/^USB setup finished/)).toBeInTheDocument();
+    expect(cable.setUp).toHaveBeenCalledWith(expect.objectContaining({ token: 'ENR-7K2M-QX', serverUrl: 'https://shop.test/api/dpc' }));
+    expect(api.to('POST /enrollment/generate')[0].body.deviceId).toBe('dev-2');
+    expect(await screen.findByText('This phone is no longer waiting for setup.', {}, { timeout: 8_000 })).toBeInTheDocument();
+  }, 12_000);
+
+  it('starts again when the setup code is too old', async () => {
+    const api = open('DEALER_STAFF', { 'POST /enrollment/generate': qrFor({ token: { token: 'ENR-OLD', expiresAt: inMinutes(-5) } }) });
+    fireEvent.click(await screen.findByRole('button', { name: /Samsung Galaxy A15/ }));
+    const again = await screen.findByRole('button', { name: 'Setup time is over, start again' });
+    api.on('POST /enrollment/generate', qrFor());
+    fireEvent.click(again);
+
+    expect(await screen.findByRole('button', { name: 'Set up phone over USB' })).toBeInTheDocument();
+  });
+});
+
 describe('showing a phone its QR', () => {
+  beforeEach(() => { setupMethod.qr = true; });
+
   it('lists only phones waiting to be connected and shows no QR until one is chosen', async () => {
     const api = open('DEALER_STAFF');
 
@@ -144,6 +198,8 @@ describe('showing a phone its QR', () => {
 });
 
 describe('recent QR codes', () => {
+  beforeEach(() => { setupMethod.qr = true; });
+
   it('shows whether each code was used, is waiting or has expired', async () => {
     open('DEALER_STAFF', {
       'GET /enrollment/tokens': paged([

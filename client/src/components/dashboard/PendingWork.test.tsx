@@ -60,7 +60,7 @@ describe('deleting a phone awaiting setup', () => {
     api.on('GET /sale-drafts', { drafts: [DRAFT], devices: [] });
     fireEvent.click(confirm);
 
-    expect(await screen.findByText('Pending phone deleted. Its QR no longer works.')).toBeInTheDocument();
+    expect(await screen.findByText('Pending phone deleted. Its setup code no longer works.')).toBeInTheDocument();
     expect(api.to('POST /devices/pending-phone/close-registration')[0].body).toEqual({
       reason: 'Sale cancelled',
       confirmImeiLast4: '7518',

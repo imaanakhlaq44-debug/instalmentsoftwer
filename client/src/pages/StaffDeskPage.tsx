@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, LogOut, MessageCircle, Phone, Plus, QrCode, RefreshCw, Search, Wallet } from 'lucide-react';
+import { ChevronLeft, LogOut, MessageCircle, Phone, Plus, Usb, RefreshCw, Search, Wallet } from 'lucide-react';
 import { AddCustomerWizardModal } from '../components/modals/AddCustomerWizardModal.js';
 import { EnrollmentPage } from './EnrollmentPage.js';
 import { ApiService } from '../services/api.js';
@@ -127,7 +127,7 @@ export const StaffDeskPage: React.FC = () => {
               <Plus aria-hidden="true" />New sale
             </button>
             <button type="button" className="khata-btn-ink" onClick={() => navigate('/enrollment')}>
-              <QrCode aria-hidden="true" />Connect phone
+              <Usb aria-hidden="true" />Connect phone
             </button>
           </div>
         )}

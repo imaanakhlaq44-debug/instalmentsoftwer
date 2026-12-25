@@ -8,7 +8,7 @@ describe('mobile access to every permitted section', () => {
     mockApi({ role: 'DEALER_ADMIN' }); renderPage(<BottomNav />);
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     const menu = screen.getByRole('dialog', { name: 'More sections' });
-    for (const name of ['QR Enrollment', 'Transactions', 'Settings', 'Installments', 'Privacy', 'Delete account']) {
+    for (const name of ['Connect phone', 'Transactions', 'Settings', 'Installments', 'Privacy', 'Delete account']) {
       expect(within(menu).getByRole('link', { name })).toBeInTheDocument();
     }
     expect(document.body.style.overflow).toBe('hidden');
@@ -33,7 +33,7 @@ describe('mobile access to every permitted section', () => {
     const menu = screen.getByRole('dialog', { name: 'More sections' });
     expect(within(menu).queryByRole('link', { name: 'Buy locks' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Device Locks' })).toBeInTheDocument();
-    expect(within(menu).queryByRole('link', { name: 'QR Enrollment' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Connect phone' })).not.toBeInTheDocument();
     for (const text of ['Overview','Portfolio','Operations']) expect(within(menu).queryByText(text)).not.toBeInTheDocument();
     expect(within(menu).getByText('Administration')).toBeInTheDocument();
   });

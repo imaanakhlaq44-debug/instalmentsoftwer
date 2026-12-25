@@ -86,7 +86,7 @@ const FLEET_ROWS: { key: string; label: string; dot: string }[] = [
   { key: 'ACTIVE', label: 'Active', dot: 'bg-positive-600' },
   { key: 'OVERDUE', label: 'Overdue', dot: 'bg-caution-600' },
   { key: 'LOCKED', label: 'Locked', dot: 'bg-critical-600' },
-  { key: 'PENDING', label: 'Awaiting QR', dot: 'bg-accent-600' },
+  { key: 'PENDING', label: 'Awaiting setup', dot: 'bg-accent-600' },
   { key: 'INACTIVE', label: 'Released', dot: 'bg-ink-400' },
 ];
 

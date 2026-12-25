@@ -4,6 +4,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { AddCustomerWizardModal } from './AddCustomerWizardModal.js';
 import { mockApi, renderPage, fill, fail, type MockApi, type MockRequest } from '../../test/harness.js';
 import type { UserRole } from '../../types/index.js';
+import { setupMethod } from '../../utils/setupMethod.js';
 
 /**
  * Registering a financed sale: the one-page form at the counter.
@@ -23,6 +24,7 @@ const PREVIEW = { termsVersion: '1.4', fingerprint: 'a'.repeat(64), declaration:
 const SALE_CREATED = {
   success: true,
   qrImageDataUrl: 'data:image/png;base64,QR',
+  usb: { token: 'ENR-USB', serverUrl: 'https://shop.test/api/dpc' },
   qrProvisioningReady: true,
   customer: { id: 'cust-9', name: 'Muhammad Aslam' },
   device: { id: 'dev-9', brand: 'Samsung', model: 'Galaxy A15' },
@@ -219,7 +221,7 @@ describe('the sale form — a returning customer', () => {
     await fillPhone();
     await register();
 
-    await screen.findByText("Scan this QR on the customer's phone");
+    await screen.findByText("Now connect the customer's phone");
     // The record on file is used: only the name and CNIC are sent.
     expect(lastSale(api).customer).toEqual({ name: 'Muhammad Aslam', cnic: '35202-1234567-1' });
   });
@@ -272,7 +274,7 @@ describe('the sale form — phone support check', () => {
     fireEvent.click(screen.getByRole('button', { name: 'No Play Store' }));
 
     expect(screen.getByText(/No Google Play, so no lock/)).toBeInTheDocument();
-    expect(screen.getByText(/No lock will be used and no QR is needed/)).toBeInTheDocument();
+    expect(screen.getByText(/No lock will be used and no phone setup is needed/)).toBeInTheDocument();
   });
 
   it('registers an iPhone as a sale without a lock, and shows no QR', async () => {
@@ -338,7 +340,7 @@ describe('the sale form — sending it', () => {
       [`GET /enrollment/phone-intakes/${id}`]: { status: 'RECEIVED', report: { brand: 'Samsung', model: 'Galaxy A15', imeis: [VALID_IMEI], serialNumber: 'SCAN-001', osVersion: '14' } },
     });
     await fillNewCustomer();
-    fireEvent.click(screen.getByRole('button', { name: 'Scan new phone from Welcome screen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a USB cable' }));
     await waitFor(() => expect(screen.getByPlaceholderText('15-digit IMEI')).toHaveValue(VALID_IMEI));
     fill(screen.getByLabelText('Phone price (Rs)'), '54000');
     await register(); await screen.findByRole('button', { name: 'Done' });
@@ -350,14 +352,14 @@ describe('the sale form — sending it', () => {
     expect(screen.getByText(/Finish Android setup on the phone/)).toBeInTheDocument();
   });
 
-  it('sends the customer, phone and plan exactly as entered and shows the QR', async () => {
+  it('sends the customer, phone and plan exactly as entered and offers the cable setup', async () => {
     const { api, onSuccess, onClose } = open();
     await fillEverything();
 
     await register();
 
-    expect(await screen.findByText("Scan this QR on the customer's phone")).toBeInTheDocument();
-    expect(screen.getByAltText('QR code to scan on the new phone')).toHaveAttribute('src', SALE_CREATED.qrImageDataUrl);
+    expect(await screen.findByText("Now connect the customer's phone")).toBeInTheDocument();
+    expect(screen.queryByAltText('QR code to scan on the new phone')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open QR page' })).not.toBeInTheDocument();
 
     const sent = lastSale(api);
@@ -392,12 +394,27 @@ describe('the sale form — sending it', () => {
     expect(screen.queryByRole('button', { name: 'Open QR page' })).not.toBeInTheDocument();
   });
 
+  it('shows the QR instead when it is switched back on', async () => {
+    setupMethod.qr = true;
+    try {
+      open();
+      await fillEverything();
+      await register();
+
+      expect(await screen.findByText("Scan this QR on the customer's phone")).toBeInTheDocument();
+      expect(screen.getByAltText('QR code to scan on the new phone')).toHaveAttribute('src', SALE_CREATED.qrImageDataUrl);
+      expect(screen.queryByText("Now connect the customer's phone")).not.toBeInTheDocument();
+    } finally { setupMethod.qr = false; }
+  });
+
   it('warns when the server cannot serve the app download for this QR', async () => {
+    setupMethod.qr = true;
     open('DEALER_ADMIN', { 'POST /customers': { ...SALE_CREATED, qrProvisioningReady: false } });
     await fillEverything();
     await register();
 
     expect(await screen.findByText(/this QR cannot install the app yet/)).toBeInTheDocument();
+    setupMethod.qr = false;
   });
 
   it('refuses the sale when the shop has no locks left, and keeps everything typed', async () => {
@@ -409,7 +426,7 @@ describe('the sale form — sending it', () => {
     await register();
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
-    expect(screen.queryByText("Scan this QR on the customer's phone")).not.toBeInTheDocument();
+    expect(screen.queryByText("Now connect the customer's phone")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: /Save signed sale/ })).toBeEnabled());
     expect(screen.getByPlaceholderText('15-digit IMEI')).toHaveValue(VALID_IMEI);
     expect(api.to('POST /customers')).toHaveLength(1);
@@ -438,7 +455,7 @@ describe('the sale form — sending it', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'The customer has read the agreement and accepts it.' }));
     const save = screen.getByRole('button', { name: /Save signed sale/ });
     fireEvent.click(save); fireEvent.click(save);
-    await screen.findByText("Scan this QR on the customer's phone");
+    await screen.findByText("Now connect the customer's phone");
     expect(api.to('POST /customers')).toHaveLength(1);
   });
 
@@ -489,9 +506,10 @@ describe('automatic plan and single phone QR', () => {
     expect(screen.getByLabelText('Monthly installment (Rs)')).toHaveValue(4583);
     expect(screen.getByLabelText('Final installment (Rs)')).toHaveValue(4587);
   });
-  it('keeps the Welcome-screen QR and manual IMEI but removes the extra IMEI scanner', async () => {
+  it('offers the USB cable and manual IMEI, with no QR, and removes the extra IMEI scanner', async () => {
     open(); await screen.findByText('Sell a phone on installments');
-    expect(screen.getByRole('button', { name: 'Scan new phone from Welcome screen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use a USB cable' })).toBeInTheDocument();
+    expect(screen.queryByText(/\bQR\b/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Scan the IMEI barcode on the box' })).not.toBeInTheDocument();
     fill(screen.getByLabelText('IMEI (15 digits)'), VALID_IMEI);
     expect(screen.getByLabelText('IMEI (15 digits)')).toHaveValue(VALID_IMEI);

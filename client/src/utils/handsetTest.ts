@@ -18,8 +18,8 @@ export interface StepDefinition {
 export const HANDSET_TEST_STEPS: ReadonlyArray<StepDefinition> = [
   {
     key: 'QR_PROVISIONING',
-    title: 'QR setup from factory reset',
-    how: 'Factory reset the phone, tap the welcome screen six times and scan the QR from QR Enrollment. Pass if the app installs by itself and setup finishes.',
+    title: 'USB setup after factory reset',
+    how: 'Factory reset the phone, start it without any account and set it up with a USB cable from Connect phone. Pass if the app installs by itself and setup finishes.',
   },
   {
     key: 'ENROL',
@@ -59,7 +59,7 @@ export const HANDSET_TEST_STEPS: ReadonlyArray<StepDefinition> = [
   {
     key: 'RE_ENROL',
     title: 'Re-enrol',
-    how: 'Use Re-enrol on the device page and scan the new QR. Pass if the same phone comes back under management without using a new lock.',
+    how: 'Use Re-enrol on the device page and set the phone up again with a USB cable. Pass if the same phone comes back under management without using a new lock.',
   },
 ];
 

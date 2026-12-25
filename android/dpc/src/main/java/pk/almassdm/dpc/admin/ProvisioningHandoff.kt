@@ -45,6 +45,13 @@ object ProvisioningHandoff {
         return handedOffToken == null || handedOffToken != (token ?: "")
     }
 
+    /**
+     * Whether a USB setup request may start enrolment. Without device owner the
+     * phone could not be locked, so it is not registered as if it could.
+     */
+    fun usbSetupAllowed(isDeviceOwner: Boolean, token: String?, serverUrl: String?): Boolean =
+        isDeviceOwner && !token.isNullOrBlank() && serverUrl?.startsWith("http") == true
+
     fun complete(context: Context, extras: PersistableBundle?, source: String) {
         val prefs = Prefs(context)
         val token = extras?.getString(AlmasDeviceAdminReceiver.EXTRA_ENROLLMENT_TOKEN)?.takeIf { it.isNotBlank() }

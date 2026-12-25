@@ -33,7 +33,7 @@ enrollmentRouter.post('/phone-intakes', validateBody(z.object({ dealerId: z.stri
     throw AppError.badRequest('Welcome-screen provisioning is not configured. Contact your administrator.');
   }
   const session = await prisma.phoneIntake.create({ data: { id: randomUUID(), dealerId, tokenId: token.id } });
-  res.status(201).json({ id: session.id, tokenId: token.id, expiresAt: token.expiresAt, qrImageDataUrl: qr.imageDataUrl });
+  res.status(201).json({ id: session.id, tokenId: token.id, expiresAt: token.expiresAt, qrImageDataUrl: qr.imageDataUrl, usb: { token: token.token, serverUrl: config.dpc.serverUrl } });
 }));
 
 enrollmentRouter.get('/phone-intakes/:id', asyncHandler(async (req, res) => {
@@ -43,7 +43,7 @@ enrollmentRouter.get('/phone-intakes/:id', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const expired = session.token.expiresAt <= new Date() || session.token.status === 'EXPIRED';
   const qr = !expired && !session.deviceId && session.token.status === 'WAITING' ? await EnrollmentService.buildQrPayload({...session.token, expiresAt:session.token.expiresAt.toISOString(),createdAt:session.token.createdAt.toISOString()} as any) : null;
-  res.json({ tokenId:session.tokenId,expiresAt:session.token.expiresAt.toISOString(),qrImageDataUrl:qr?.imageDataUrl,id: session.id, status: expired ? 'EXPIRED' : session.deviceId ? 'ATTACHED' : session.report ? 'RECEIVED' : 'WAITING', report: expired ? null : session.report });
+  res.json({ tokenId:session.tokenId,expiresAt:session.token.expiresAt.toISOString(),qrImageDataUrl:qr?.imageDataUrl,usb: qr ? { token: session.token.token, serverUrl: config.dpc.serverUrl } : undefined,id: session.id, status: expired ? 'EXPIRED' : session.deviceId ? 'ATTACHED' : session.report ? 'RECEIVED' : 'WAITING', report: expired ? null : session.report });
 }));
 
 const readinessQuerySchema = z.object({
@@ -170,6 +170,8 @@ enrollmentRouter.post(
       // is a failure a shop would only discover with a customer in front of it.
       qrProvisioningReady: qr.provisioningReady,
       qrWarning: qr.warning,
+      // The same code, for setting the phone up over a USB cable.
+      usb: { token: token.token, serverUrl: config.dpc.serverUrl },
     });
   })
 );

@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Smartphone, Users, CalendarDays, CreditCard, QrCode,
+  LayoutDashboard, Smartphone, Users, CalendarDays, CreditCard, Usb,
   KeyRound, Bell, FileSpreadsheet, Settings, Activity, ClipboardList, Store, ShoppingCart, MessageSquareQuote, ClipboardCheck,
   UserCog,
 } from 'lucide-react';
@@ -43,7 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/customers', label: 'Customers', icon: Users, roles: TEAM, group: 'Portfolio' },
   { to: '/installments', label: 'Installments', icon: CalendarDays, roles: ALL, group: 'Portfolio' },
   { to: '/payments', label: 'Payments', icon: CreditCard, roles: ALL, group: 'Portfolio' },
-  { to: '/enrollment', label: 'QR Enrollment', icon: QrCode, roles: STAFF, group: 'Operations' },
+  { to: '/enrollment', label: 'Connect phone', icon: Usb, roles: STAFF, group: 'Operations' },
   { to: '/transactions', label: 'Transactions', icon: FileSpreadsheet, roles: TEAM, group: 'Operations' },
   { to: '/handset-tests', label: 'Phone tests', icon: ClipboardCheck, roles: STAFF, group: 'Operations' },
   { to: '/licenses', label: 'Device Locks', icon: KeyRound, roles: ADMIN, group: 'Administration' },

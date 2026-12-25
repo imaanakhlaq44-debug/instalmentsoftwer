@@ -16,6 +16,10 @@
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/urd": "^1.0.0",
+    "@yume-chan/adb": "2.6.4",
+    "@yume-chan/adb-credential-web": "2.1.0",
+    "@yume-chan/adb-daemon-webusb": "2.3.2",
+    "@yume-chan/stream-extra": "2.6.1",
     "@zxing/browser": "^0.2.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.475.0",

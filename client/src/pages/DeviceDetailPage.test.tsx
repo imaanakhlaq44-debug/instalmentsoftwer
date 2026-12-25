@@ -245,13 +245,13 @@ describe('a phone sold without a lock', () => {
 });
 
 describe('re-enrolling a wiped phone', () => {
-  it('warns that a locked phone comes back unlocked, then goes to its new QR', async () => {
+  it('warns that a locked phone comes back unlocked, then goes to connect it again', async () => {
     const api = open('DEALER_ADMIN', { status: 'LOCKED' }, { 'POST /devices/dev-1/re-enroll': { success: true } });
     await loaded();
 
     fireEvent.click(button('Re-enroll'));
     expect(screen.getByText(/It comes back unlocked, so lock it again/)).toBeInTheDocument();
-    fireEvent.click(button('Re-enroll and show QR'));
+    fireEvent.click(button('Re-enroll and connect'));
 
     expect(await screen.findByText('Went to /enrollment?device=dev-1')).toBeInTheDocument();
     expect(api.to('POST /devices/dev-1/re-enroll')[0].body).toEqual({
@@ -465,12 +465,12 @@ describe('the layout', () => {
     expect(api.to('GET /payments')[0].query.get('planId')).toBe('plan-1');
   });
 
-  it('offers the setup QR on a phone that was never connected', async () => {
+  it('offers to connect a phone that was never connected', async () => {
     open('DEALER_STAFF', { status: 'PENDING' });
     await loaded();
 
     expect(screen.getByTestId('lock-state')).toHaveTextContent('Setup not finished');
-    fireEvent.click(button('Show setup QR'));
+    fireEvent.click(button('Connect phone'));
     expect(await screen.findByText('Went to /enrollment?device=dev-1')).toBeInTheDocument();
   });
 
