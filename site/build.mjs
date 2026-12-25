@@ -300,6 +300,11 @@ const PRICES = [
   { name: 'Dealer pack — 100 locks', price: 500, description: 'Rs 50,000 for 100 handsets' },
 ];
 
+// The product's own pages elsewhere. They tell a search or answer engine that
+// all of these are the same Almas SDM.
+const YOUTUBE_URL = 'https://www.youtube.com/@almassdm';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=pk.almassdm.shop';
+
 const APP_DESCRIPTION =
   'Mobile installment (qist) software for Pakistani phone shops: a digital khata for every customer, SMS reminders sent from the shop’s own SIM, a customer agreement signed on screen in Urdu or English, and a handset that locks itself when an instalment is overdue and unlocks as soon as the payment is recorded. No monthly fee — one lock per phone, from Rs 500.';
 
@@ -316,6 +321,7 @@ function homeJsonLd() {
         logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo-mark.png` },
         image: `${SITE_URL}/og-image.png`,
         description: APP_DESCRIPTION,
+        sameAs: [YOUTUBE_URL, PLAY_URL],
         areaServed: { '@type': 'Country', name: 'Pakistan' },
         knowsLanguage: ['en', 'ur'],
         contactPoint: {
@@ -343,6 +349,7 @@ function homeJsonLd() {
         applicationCategory: 'BusinessApplication',
         applicationSubCategory: 'Installment management and device lock software',
         operatingSystem: 'Android, Web',
+        installUrl: PLAY_URL,
         url: `${SITE_URL}/`,
         image: `${SITE_URL}/og-image.png`,
         inLanguage: ['en', 'ur'],
@@ -380,6 +387,20 @@ function homeJsonLd() {
             url: `${SITE_URL}/pricing.html`,
           })),
         },
+      },
+      // The guide video on the home page. Date and length are YouTube's own.
+      {
+        '@type': 'VideoObject',
+        '@id': `${SITE_URL}/#guide-video`,
+        name: 'قسطوں پر موبائل بیچتے ہیں؟ پورا سسٹم — Almas SDM',
+        description:
+          'The whole system in one video, in Urdu: from login to locking a phone, payments, location and the last instalment.',
+        thumbnailUrl: 'https://i.ytimg.com/vi/l5WzGZtbbJI/hqdefault.jpg',
+        uploadDate: '2026-11-14T08:28:49-08:00',
+        duration: 'PT10M24S',
+        embedUrl: 'https://www.youtube.com/embed/l5WzGZtbbJI',
+        inLanguage: 'ur',
+        publisher: { '@id': `${SITE_URL}/#org` },
       },
     ],
   });
