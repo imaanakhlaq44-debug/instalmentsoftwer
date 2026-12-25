@@ -1,12 +1,12 @@
 <!-- meta
 title: Phone Lock App for Installment Phones (Android DPC)
 crumb: The handset app
-description: The Almas SDM device policy controller — what it is, what it can and cannot do, and where the signed APK and its checksum live for QR provisioning.
+description: The Almas SDM device policy controller — what it is, what it can and cannot do, and where the signed APK lives, and how a phone is set up with a USB cable.
 page: dpc
 layout: home
 titleUr: قسط والے فون کی لاک ایپ (اینڈرائیڈ)
 crumbUr: ہینڈسیٹ ایپ
-descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے فون پر کیا کر سکتی ہے اور کیا نہیں، دستخط شدہ APK کہاں ہے، اور QR سے سیٹ اپ کیسے ہوتا ہے۔
+descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے فون پر کیا کر سکتی ہے اور کیا نہیں، دستخط شدہ APK کہاں ہے، اور USB کیبل سے سیٹ اپ کیسے ہوتا ہے۔
 -->
 
 <style>
@@ -72,10 +72,10 @@ descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے ف�
     </div>
 
     <div class="mt-5 border-t border-paper-300 pt-5">
-      <p class="text-body text-ink-500" data-ur="یہ دونوں قدریں جوڑی ہیں۔ فیکٹری ری سیٹ فون سیٹ اپ کے دوران ایپ اِسی پتے سے اتارتا ہے اور نصب کرنے سے پہلے اُس کے دستخط کو اِس چیک سم سے جانچتا ہے، اِس لیے کسی اور کی بنائی ہوئی فائل اِس کی جگہ نہیں لے سکتی۔">
-        These two values belong together. A factory-reset phone downloads the app from this address
-        during setup and checks its signature against this checksum before installing it, so a file
-        built by somebody else cannot take its place.
+      <p class="text-body text-ink-500" data-ur="یہ وہی ایپ ہے جو ڈیش بورڈ USB کیبل سے گاہک کے فون میں لگاتا ہے۔ چیک سم ہمارے دستخط کی پہچان ہے۔ ایپ لگ جانے کے بعد اینڈرائیڈ ایسی کوئی اپ ڈیٹ نہیں لیتا جس پر یہی دستخط نہ ہو۔">
+        This is the app the dashboard puts on the customer's phone over a USB cable. The checksum
+        identifies our signature. Once the app is installed, Android refuses any update that does
+        not carry the same signature.
       </p>
 
       <dl class="mt-5 space-y-3">
@@ -104,7 +104,7 @@ descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے ف�
       <ul class="space-y-3">
         <li class="flex gap-3">
           <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-600"></span>
-          <span class="text-body text-ink-700" data-ur="سیٹ اپ کے دوران کیو آر سے اندراج، ڈیوائس اونر کے طور پر">Enrol from a QR during setup, as device owner</span>
+          <span class="text-body text-ink-700" data-ur="USB کیبل سے سیٹ اپ، ڈیوائس اونر کے طور پر">Set up over a USB cable, as device owner</span>
         </li>
         <li class="flex gap-3">
           <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-600"></span>
@@ -150,35 +150,34 @@ descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے ف�
     <ol class="mt-6 space-y-4">
       <li class="flex gap-4">
         <span class="font-serif text-title text-ink-400">1</span>
-        <p class="text-body text-ink-700" data-ur="فون بالکل نیا ہو یا فیکٹری ری سیٹ کیا ہوا ہو۔ ڈیوائس اونر صرف سیٹ اپ کے دوران ہی لگ سکتا ہے۔">
-          The phone must be new or factory reset. Device owner can only be granted during setup.
+        <p class="text-body text-ink-700" data-ur="فون نیا یا فیکٹری ری سیٹ کیا ہوا ہو، اور اُس میں ابھی کوئی گوگل یا دوسرا اکاؤنٹ نہ ہو۔">
+          The phone must be new or factory reset, with no Google or other account added yet.
         </p>
       </li>
       <li class="flex gap-4">
         <span class="font-serif text-title text-ink-400">2</span>
-        <p class="text-body text-ink-700" data-ur="خوش آمدید اسکرین پر چھ بار ٹیپ کریں — اینڈرائیڈ کیو آر اسکینر کھول دیتا ہے۔">
-          Tap the welcome screen six times — Android opens its QR scanner.
+        <p class="text-body text-ink-700" data-ur="فون کی ڈیولپر سیٹنگز میں USB ڈیبگنگ آن کریں، پھر فون کو USB کیبل سے کمپیوٹر کے ساتھ لگائیں۔">
+          Turn on USB debugging in the phone's developer settings, then connect it to a computer with
+          a USB cable.
         </p>
       </li>
       <li class="flex gap-4">
         <span class="font-serif text-title text-ink-400">3</span>
-        <p class="text-body text-ink-700" data-ur="ڈیش بورڈ سے بنایا ہوا کیو آر اسکین کریں۔ فون ایپ اتارتا ہے، چیک سم سے تصدیق کرتا ہے، اور ڈیوائس اونر کے طور پر لگا دیتا ہے۔">
-          Scan the QR generated in the dashboard. The phone downloads the app, verifies it against
-          the checksum, and installs it as device owner.
+        <p class="text-body text-ink-700" data-ur="کمپیوٹر پر Chrome یا Edge میں ڈیش بورڈ کھولیں، USB کیبل والا بٹن دبائیں، اور فون پر اجازت دیں۔ ڈیش بورڈ ایپ لگا کر اُسے ڈیوائس اونر بنا دیتا ہے۔">
+          Open the dashboard in Chrome or Edge on the computer, press “Use a USB cable”, and tap Allow
+          on the phone. The dashboard installs the app and makes it device owner.
         </p>
       </li>
       <li class="flex gap-4">
         <span class="font-serif text-title text-ink-400">4</span>
-        <p class="text-body text-ink-700" data-ur="ایپ اپنے لیے الگ کریڈنشل لیتی ہے اور فون مینجمنٹ میں آ جاتا ہے۔ کیو آر ایک ہی بار چلتا ہے۔">
-          The app takes credentials of its own and the handset comes under management. The QR works
-          exactly once.
+        <p class="text-body text-ink-700" data-ur="ایپ اپنے لیے الگ کریڈنشل لیتی ہے اور فون مینجمنٹ میں آ جاتا ہے۔">
+          The app takes credentials of its own and the handset comes under management.
         </p>
       </li>
     </ol>
 
-    <p class="mt-8 max-w-2xl border-s-2 border-paper-400 ps-4 text-body text-ink-500" data-ur="جس فون پر ایپ پہلے سے موجود ہو، وہ ایپ کھول کر کوڈ خود بھی درج کر سکتا ہے — تب فائل اور چیک سم کی ضرورت نہیں پڑتی۔">
-      A handset that already has the app installed can redeem the code from inside the app instead,
-      which needs neither the file nor the checksum.
+    <p class="mt-8 max-w-2xl border-s-2 border-paper-400 ps-4 text-body text-ink-500" data-ur="گوگل نے اِس طریقے کی منظوری نہیں دی، اور ممکن ہے یہ ہر ماڈل کے فون پر نہ چلے۔">
+      Google has not approved this method, and it may not work on every phone model.
     </p>
   </div>
 </section>
@@ -190,8 +189,8 @@ descriptionUr: الماس SDM کی ہینڈسیٹ ایپ: یہ گاہک کے ف�
      one phone in it, so an empty list shows nothing rather than a placeholder. -->
 <section class="handset-section" id="tested-phones" hidden>
   <h2 class="font-serif text-section text-ink-900" data-ur="آزمائے ہوئے فون">Tested phones</h2>
-  <p class="mt-3 max-w-2xl text-lede text-ink-700" data-ur="یہ وہ فون ہیں جن پر لاک ایپ اصل میں چلا کر دیکھی گئی ہے: کیو آر سے سیٹ اپ، لاک، ان لاک، ری اسٹارٹ اور فیکٹری ری سیٹ۔ جو فون یہاں نہیں، وہ ابھی آزمایا نہیں گیا — اِس کا مطلب یہ نہیں کہ وہ نہیں چلتا۔">
-    These are the phones the lock app has actually been run on: QR setup, lock, unlock, restart and
+  <p class="mt-3 max-w-2xl text-lede text-ink-700" data-ur="یہ وہ فون ہیں جن پر لاک ایپ اصل میں چلا کر دیکھی گئی ہے: سیٹ اپ، لاک، ان لاک، ری اسٹارٹ اور فیکٹری ری سیٹ۔ جو فون یہاں نہیں، وہ ابھی آزمایا نہیں گیا — اِس کا مطلب یہ نہیں کہ وہ نہیں چلتا۔">
+    These are the phones the lock app has actually been run on: setup, lock, unlock, restart and
     factory reset. A phone that is not listed has not been tested yet — it does not mean it will not work.
   </p>
   <div class="surface mt-6 overflow-x-auto">
