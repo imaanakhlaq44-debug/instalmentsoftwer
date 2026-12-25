@@ -131,3 +131,16 @@
   .staff-desk-collect { width:100%; margin-top:10px; }
   .is-staff .khata-who strong { white-space:normal; overflow-wrap:anywhere; }
 }
+
+/* Tablets: the app uses the whole screen instead of a phone-wide column. */
+@media screen and (min-width:744px) {
+  .shop-app-main { max-width:1200px; padding:14px 32px 124px; }
+  .shop-app-header { max-width:1200px; padding:16px 32px 12px; }
+  .shop-app-bottom-nav { max-width:none; justify-content:center; gap:clamp(8px,4vw,56px); }
+  .shop-app-bottom-nav > a, .shop-app-bottom-nav > button { flex:0 1 150px; font-size:12px; }
+  .khata-home:not(.is-web) { max-width:none; }
+  .khata-home:not(.is-web) .khata-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:28px; align-items:start; }
+  .khata-home:not(.is-web) .khata-col > .khata-section-title:first-child { margin-top:6px; }
+  .khata-home.is-staff .khata-list, .khata-home:not(.is-web) > section > .khata-list { grid-template-columns:repeat(2, minmax(0,1fr)); align-items:start; }
+  .khata-dock:not(.staff-desk-jobs) { max-width:560px; }
+}
