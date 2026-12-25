@@ -19,6 +19,17 @@ final class ScreenTests: XCTestCase {
         add(picture)
     }
 
+    /// True when a share of the picture is dark: the logo, the text and the navy button.
+    private func hasInk(_ image: UIImage) -> Bool {
+        let side = 100
+        var pixels = [UInt8](repeating: 255, count: side * side)
+        guard let picture = image.cgImage,
+              let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return pixels.filter { $0 < 110 }.count > 30
+    }
+
     private func checkWelcome() {
         let signIn = app.buttons["Sign in  →"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 20))
@@ -54,9 +65,16 @@ final class ScreenTests: XCTestCase {
         let password = web.secureTextFields.firstMatch
         let shown = password.waitForExistence(timeout: 90)
         print("SIGN-IN FORM shown=\(shown) after \(Int(Date().timeIntervalSince(opened))) s")
-        if !shown { keep("sign-in-empty") }
-        XCTAssertTrue(shown, "The sign-in form appears")
-        sleep(1)
+        XCTAssertTrue(shown, "The sign-in form is in the page")
+        // Being in the page is not being on the screen: a slow simulator draws it later.
+        var drawn = false
+        while !drawn && Date().timeIntervalSince(opened) < 120 {
+            drawn = hasInk(web.screenshot().image)
+            if !drawn { usleep(500_000) }
+        }
+        print("SIGN-IN FORM drawn=\(drawn) after \(Int(Date().timeIntervalSince(opened))) s")
+        if !drawn { keep("sign-in-empty") }
+        XCTAssertTrue(drawn, "The sign-in form is on the screen")
         keep("sign-in-portrait")
         guard isPad else { return }
         XCUIDevice.shared.orientation = .landscapeLeft
