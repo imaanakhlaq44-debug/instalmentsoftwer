@@ -24,7 +24,7 @@ import {
 import { validateBody, validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { sanitizeCustomer, sanitizeDevice } from '../utils/mask.js';
+import { maskCnic, sanitizeCustomer, sanitizeDevice } from '../utils/mask.js';
 import {
   cnicSchema, pakistaniPhoneSchema, imeiSchema, isoDateSchema, moneySchema,
   normalizePhone, paginationSchema, pageEnvelope,
@@ -115,15 +115,33 @@ customersRouter.get('/', validateQuery(listQuerySchema), asyncHandler(async (req
 
 const saleHelperQuerySchema = z.object({
   cnic: z.string().trim().max(20).optional(),
+  phone: z.string().trim().max(20).optional(),
   dealerId: z.string().trim().max(64).optional(),
 });
+
+/** An earlier record, as the counter sees it before accepting or rejecting a repeated CNIC or number. */
+async function recordOnFile(customer: Customer) {
+  const [devices, plans] = await Promise.all([
+    repo.devices.findByCustomer(customer.id),
+    repo.installmentPlans.findByCustomer(customer.id),
+  ]);
+  const installments = plans.length ? await repo.installments.findByPlans(plans.map((p) => p.id)) : [];
+  return {
+    name: customer.name,
+    cnicMasked: maskCnic(customer.cnic),
+    phones: devices.map((d) => `${d.brand} ${d.model}`),
+    phonesOnFile: devices.length,
+    overdueInstallments: installments.filter((i) => i.status === 'OVERDUE').length,
+    outstandingBalance: plans.reduce((sum, p) => sum + (p.remainingBalance || 0), 0),
+  };
+}
 
 /**
  * One call when the sale form opens, and again once a full CNIC is typed:
  *
- *  - whether that CNIC is already a customer here, by name only — enough to
- *    sell them another phone without retyping anything, and nothing a
- *    counter-staff login is not otherwise allowed to see;
+ *  - whether that CNIC, or that mobile number, is already a customer here:
+ *    name, masked CNIC, phones bought and what is owed — enough to accept or
+ *    reject the match, and nothing a counter-staff login may not see;
  *  - the models this shop sold most recently, with the last price, so a
  *    repeat model is one tap;
  *  - the shop's grace period, so the plan starts from the shop's own rule.
@@ -136,21 +154,19 @@ customersRouter.get(
     const q = getQuery<z.infer<typeof saleHelperQuerySchema>>(req);
     const dealerId = await resolveWritableDealerId(req, q.dealerId);
 
-    let customer: { name: string; phonesOnFile: number; overdueInstallments: number } | null = null;
+    let customer: Awaited<ReturnType<typeof recordOnFile>> | null = null;
     const digits = (q.cnic ?? '').replace(/\D/g, '');
     if (digits.length === 13) {
       const found = await repo.customers.findFirst({ dealerId, cnic: { in: cnicForms(digits) } });
-      if (found) {
-        const devices = await repo.devices.findByCustomer(found.id);
-        const plans = await repo.installmentPlans.findByCustomer(found.id);
-        const installments = plans.length ? await repo.installments.findByPlans(plans.map((p) => p.id)) : [];
-        customer = {
-          name: found.name,
-          phonesOnFile: devices.length,
-          overdueInstallments: installments.filter((i) => i.status === 'OVERDUE').length,
-        };
-      }
+      if (found) customer = await recordOnFile(found);
     }
+
+    // A number may belong to more than one customer once a shop has accepted that.
+    const phoneOwners = q.phone && pakistaniPhoneSchema.safeParse(q.phone).success
+      ? await Promise.all(
+          (await repo.customers.findMany({ where: { dealerId, active: true, phone: normalizePhone(q.phone) }, take: 5 })).map(recordOnFile)
+        )
+      : [];
 
     const recent = await repo.devices.findMany({
       where: { dealerId },
@@ -168,7 +184,7 @@ customersRouter.get(
     }
 
     const policy = await repo.devicePolicies.findByDealer(dealerId);
-    res.json({ customer, recentModels, gracePeriodDays: policy?.gracePeriodDays ?? 3 });
+    res.json({ customer, phoneOwners, recentModels, gracePeriodDays: policy?.gracePeriodDays ?? 3 });
   })
 );
 
@@ -328,6 +344,8 @@ const createSchema = z.object({
    * or spent and no QR is issued.
    */
   noLock: z.boolean().default(false),
+  /** The counter saw whose number this already is and accepted it for this customer too. */
+  sharedPhoneAccepted: z.boolean().default(false),
 });
 
 customersRouter.post('/agreement-preview', requireDealerStaff, validateBody(createSchema.omit({ agreement: true })), asyncHandler(async (req, res) => {
@@ -377,6 +395,7 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
    */
   const sameCnic = await repo.customers.findFirst({ dealerId, cnic: { in: cnicForms(body.customer.cnic) } });
   let returningCustomer: Customer | undefined;
+  let sharedPhoneWith: string | undefined;
   if (sameCnic) {
     if (!body.device) {
       throw AppError.conflict(`A customer with this CNIC already exists: ${sameCnic.name}.`);
@@ -394,15 +413,17 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
     const missing = newCustomerGaps(body.customer);
     if (missing.length > 0) throw AppError.unprocessable('Validation failed', missing);
 
-    // A phone number already used by a different CNIC is still refused.
+    // A number already used under a different CNIC is often a family sharing one
+    // SIM, and sometimes a mistake: the counter decides after seeing the record.
     const duplicate = await repo.customers.findDuplicate({
       dealerId,
       cnic: body.customer.cnic,
       phone: normalizePhone(body.customer.phone!),
     });
-    if (duplicate) {
-      throw AppError.conflict(`A customer with this phone number already exists: ${duplicate.name}.`);
+    if (duplicate && !body.sharedPhoneAccepted) {
+      throw new AppError(`A customer with this phone number already exists: ${duplicate.name}.`, 409, { code: 'PHONE_ON_FILE' });
     }
+    if (duplicate) sharedPhoneWith = duplicate.name;
   }
 
   if (body.device) {
@@ -591,11 +612,12 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
       action: returningCustomer ? 'CUSTOMER_SALE_ADDED' : 'CUSTOMER_CREATED',
       targetType: 'CUSTOMER',
       targetId: customer.id,
-      details: returningCustomer && device
+      details: (returningCustomer && device
         ? `Added another financed device for returning customer ${customer.name}: ${device.brand} ${device.model} (Rs. ${device.purchasePrice.toLocaleString()})${device.noLock ? ', sold without a lock' : ''}.`
         : device
         ? `Registered ${customer.name} with financed device ${device.brand} ${device.model} (Rs. ${device.purchasePrice.toLocaleString()})${device.noLock ? ', sold without a lock' : ''}.`
-        : `Registered customer ${customer.name} with no device.`,
+        : `Registered customer ${customer.name} with no device.`)
+        + (sharedPhoneWith ? ` The mobile number is shared with ${sharedPhoneWith}, accepted at the counter.` : ''),
       ipAddress: clientIp(req),
     }, tx);
 
@@ -732,13 +754,16 @@ customersRouter.patch('/:id', requireDealerStaff, validateBody(updateSchema), as
   const body = req.body as z.infer<typeof updateSchema>;
   if (Object.keys(body).length === 0) throw AppError.badRequest('No changes were supplied.');
 
-  // Changing CNIC or phone must not create a duplicate of another customer.
-  if (body.cnic || body.phone) {
-    const newPhone = body.phone ? normalizePhone(body.phone) : customer.phone;
+  // Changing CNIC or phone must not create a duplicate of another customer. What
+  // is unchanged is not checked: a number shared on purpose must not block an edit.
+  const newPhone = body.phone ? normalizePhone(body.phone) : customer.phone;
+  const cnicChanged = !!body.cnic && !cnicForms(customer.cnic).includes(body.cnic);
+  const phoneChanged = newPhone !== customer.phone;
+  if (cnicChanged || phoneChanged) {
     const clash = await repo.customers.findDuplicate({
       dealerId: customer.dealerId,
-      cnic: body.cnic ?? customer.cnic,
-      phone: newPhone,
+      cnic: cnicChanged ? body.cnic! : '',
+      phone: phoneChanged ? newPhone : '',
       excludeId: customer.id,
     });
     if (clash) {
