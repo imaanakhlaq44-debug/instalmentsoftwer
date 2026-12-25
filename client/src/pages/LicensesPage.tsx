@@ -187,9 +187,11 @@ export const LicensesPage: React.FC = () => {
         </div>
       )}
 
-      {/* What a pack costs. Shown to everyone — a shop owner should be able to
-          see the price without asking — but only a super admin can issue one,
-          because nothing here takes payment. */}
+      {/* What a pack costs. Shown to every shop on the website — a shop owner
+          should be able to see the price without asking — but only a super admin
+          can issue one, because nothing here takes payment. The store apps leave
+          prices out: they may not advertise a purchase made outside the store. */}
+      {(isSuperAdmin || !isPlayStoreApp()) && (
       <div ref={packsRef} className="scroll-mt-24">
       <Card>
         <CardHeader
@@ -197,10 +199,10 @@ export const LicensesPage: React.FC = () => {
           hint={
             isSuperAdmin
               ? 'Pick the shop, then the pack. Issue after payment has cleared.'
-              : isPlayStoreApp() ? 'Available and used device licenses for your shop.' : 'One lock per phone. Bigger packs cost less per phone.'
+              : 'One lock per phone. Bigger packs cost less per phone.'
           }
           action={
-            role === 'DEALER_ADMIN' && !isPlayStoreApp() ? (
+            role === 'DEALER_ADMIN' ? (
               <Link to="/buy-locks" className="btn-primary py-1.5 text-caption">
                 <ShoppingCart className="h-4 w-4" aria-hidden="true" /> Buy locks
               </Link>
@@ -301,6 +303,7 @@ export const LicensesPage: React.FC = () => {
         )}
       </Card>
       </div>
+      )}
 
       {/* A super admin's view of the platform: who is about to run out. */}
       {isSuperAdmin && !selectedDealerId && allDealers.length > 0 && (

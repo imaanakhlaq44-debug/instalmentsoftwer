@@ -419,7 +419,7 @@ describe('the sale form — sending it', () => {
 
   it('refuses the sale when the shop has no locks left, and keeps everything typed', async () => {
     const refusal =
-      'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. Buy a pack before registering another financed sale.';
+      'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. The shop owner needs to add locks before another financed sale is registered.';
     const { api, onSuccess } = open('DEALER_ADMIN', { 'POST /customers': fail(403, refusal) });
     await fillEverything();
 

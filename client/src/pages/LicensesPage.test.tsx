@@ -113,6 +113,20 @@ describe('a shop owner', () => {
     expect(api.calls.every((c) => c.method === 'GET')).toBe(true);
   });
 
+  it.each(['AppStore', 'Play'])('sees no prices and no way to buy in the %s app', async (store) => {
+    const agent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(`AlmasSDMShop/1.0.0 (${store})`);
+    try {
+      open('DEALER_ADMIN', { dealers: [shop()], packs: [], catalogue: CATALOGUE });
+      await screen.findByText('Ready to enrol');
+
+      expect(screen.queryByText(/30,000/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/per handset/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Buy locks/ })).not.toBeInTheDocument();
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
   it('says so when no pack has been bought', async () => {
     open('DEALER_ADMIN', { dealers: [shop({ available: 0, consumed: 0, total: 0, outOfLocks: true })], packs: [], catalogue: CATALOGUE });
 

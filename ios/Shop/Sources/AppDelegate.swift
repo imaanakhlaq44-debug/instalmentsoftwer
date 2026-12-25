@@ -46,6 +46,19 @@ enum Theme {
         return button
     }
 
+    /// Keeps a column of text and buttons readable on an iPad: as wide as the
+    /// screen allows on an iPhone, never wider than 520 points, always centred.
+    static func readableColumn(_ column: UIView, in guide: UILayoutGuide, margin: CGFloat) -> [NSLayoutConstraint] {
+        let fill = column.widthAnchor.constraint(equalTo: guide.widthAnchor, constant: -2 * margin)
+        fill.priority = .defaultHigh
+        return [
+            column.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            column.widthAnchor.constraint(lessThanOrEqualToConstant: 520),
+            column.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -2 * margin),
+            fill,
+        ]
+    }
+
     static func brandMark() -> UIImage? { UIImage(named: "BrandMark") }
 }
 

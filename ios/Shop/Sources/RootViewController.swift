@@ -150,19 +150,23 @@ final class WelcomeViewController: UIViewController {
         body.setCustomSpacing(8, after: signIn)
         body.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(body)
+        let shortPage = scroll.contentLayoutGuide.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
+        shortPage.priority = .defaultLow
 
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            body.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 24),
-            body.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
-            body.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 25),
-            body.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -25),
+            // The page is at least as tall as the screen, with the column in its middle; it scrolls when the text needs more.
+            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            scroll.contentLayoutGuide.heightAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor),
+            shortPage,
+            body.centerYAnchor.constraint(equalTo: scroll.contentLayoutGuide.centerYAnchor),
+            body.topAnchor.constraint(greaterThanOrEqualTo: scroll.contentLayoutGuide.topAnchor, constant: 24),
             logo.widthAnchor.constraint(equalToConstant: 44),
             logo.heightAnchor.constraint(equalToConstant: 44),
-        ])
+        ] + Theme.readableColumn(body, in: scroll.frameLayoutGuide, margin: 25))
     }
 
     private func link(_ title: String, action: @escaping () -> Void) -> UIButton {

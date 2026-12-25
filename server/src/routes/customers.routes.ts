@@ -422,7 +422,7 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
     const locksLeft = body.noLock ? 1 : await LicenseService.countAvailable(dealerId);
     if (locksLeft <= 0) {
       throw AppError.forbidden(
-        'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. Buy a pack before registering another financed sale.'
+        'You have no device locks left. Each handset needs its own lock, and a lock is not returned when a plan is paid off. The shop owner needs to add locks before another financed sale is registered.'
       );
     }
   }

@@ -186,9 +186,7 @@ final class WebViewController: UIViewController {
             panel.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             panel.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 32),
-            stack.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -32),
-        ])
+        ] + Theme.readableColumn(stack, in: panel.safeAreaLayoutGuide, margin: 32))
         offline = panel
     }
 
@@ -205,8 +203,22 @@ final class WebViewController: UIViewController {
         sheet.addAction(UIAlertAction(title: "Privacy", style: .default) { [weak self] _ in self?.load("/privacy") })
         sheet.addAction(UIAlertAction(title: "Delete account", style: .default) { [weak self] _ in self?.load("/account-deletion") })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        sheet.popoverPresentationController?.sourceView = source ?? view
+        anchor(sheet, to: source)
         present(sheet, animated: true)
+    }
+
+    /// An iPad shows sheets as popovers and needs to know from where: the button,
+    /// or the middle of the page when the page itself asked.
+    private func anchor(_ sheet: UIViewController, to source: UIView?) {
+        guard let popover = sheet.popoverPresentationController else { return }
+        if let source, source.window != nil, !toolbar.isHidden {
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+            return
+        }
+        popover.sourceView = view
+        popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+        popover.permittedArrowDirections = []
     }
 
     private func printPage() {
@@ -220,12 +232,16 @@ final class WebViewController: UIViewController {
         let printer = UIPrintInteractionController.shared
         printer.printInfo = info
         printer.printFormatter = webView.viewPrintFormatter()
-        printer.present(animated: true)
+        if traitCollection.userInterfaceIdiom == .pad {
+            printer.present(from: CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0), in: view, animated: true)
+        } else {
+            printer.present(animated: true)
+        }
     }
 
     private func share(_ file: URL) {
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = view
+        anchor(sheet, to: nil)
         sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
         present(sheet, animated: true)
     }
