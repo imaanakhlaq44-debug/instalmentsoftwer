@@ -85,13 +85,7 @@ function withRealTestimonials(html, real) {
   return html.replace(VOICES, (block) => {
     const grid = '<div class="tgrid">';
     if (!block.includes(grid)) throw new Error('The voices section has no <div class="tgrid"> to put testimonials in.');
-    // An Urdu quote needs the Urdu face even while the page is in English,
-    // and the toggle only loads it on switching.
-    const font = real.some((t) => t.language === 'ur')
-      ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" />\n  '
-      : '';
     return (
-      font +
       block
         .replace(/<!--\s*SAMPLE testimonials[\s\S]*?-->\s*/, '')
         .replace(/\s*<figure[^>]*\sdata-sample-testimonial[\s\S]*?<\/figure>/g, '')
@@ -166,8 +160,9 @@ const SITE_URL = (process.env.SITE_URL || 'https://almassdm.pro').replace(/\/+$/
 const pagePath = (file, lang) => `${lang === 'ur' ? '/ur' : ''}/${file === 'index.html' ? '' : file}`;
 const pageUrl = (file, lang) => `${SITE_URL}${pagePath(file, lang)}`;
 
+// Fetched early, so the page does not redraw when the font arrives.
 const URDU_FONT =
-  '<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet" />';
+  '<link rel="preload" href="/fonts/jameel-noori-nastaleeq.woff2" as="font" type="font/woff2" crossorigin />';
 
 function localize(html, lang, file, pages) {
   // Scripts are left alone: they build their own text in either language.
