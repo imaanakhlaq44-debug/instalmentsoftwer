@@ -417,13 +417,13 @@ function homeJsonLd() {
       {
         '@type': 'VideoObject',
         '@id': `${SITE_URL}/#guide-video`,
-        name: 'قسطوں پر موبائل بیچتے ہیں؟ پورا سسٹم — Almas SDM',
+        name: 'Mobile Installment Software Pakistan: 12 Minute Mein Sikhein',
         description:
           'The whole system in one video, in Urdu: from login to locking a phone, payments, location and the last instalment.',
-        thumbnailUrl: 'https://i.ytimg.com/vi/l5WzGZtbbJI/hqdefault.jpg',
-        uploadDate: '2026-11-14T08:28:49-08:00',
-        duration: 'PT10M24S',
-        embedUrl: 'https://www.youtube.com/embed/l5WzGZtbbJI',
+        thumbnailUrl: 'https://i.ytimg.com/vi/0ylnycWgsN4/hqdefault.jpg',
+        uploadDate: '2026-12-25T10:47:17-08:00',
+        duration: 'PT12M14S',
+        embedUrl: 'https://www.youtube.com/embed/0ylnycWgsN4',
         inLanguage: 'ur',
         publisher: { '@id': `${SITE_URL}/#org` },
       },
