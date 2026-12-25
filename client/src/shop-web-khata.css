@@ -15,5 +15,9 @@
     .is-web .khata-grid { grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px; align-items:start; }
     .is-web .khata-col > .khata-section-title:first-child { margin-top:6px; }
     .is-web .khata-list { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    /* Two cards side by side leave a narrow row: slightly smaller buttons keep Remind and Collect payment on one line. */
+    .is-web .khata-actions { gap:8px; }
+    .is-web .khata-actions > * { padding:0 5px; gap:6px; font-size:14px; }
+    .is-web .khata-actions svg { width:18px; height:18px; }
   }
 }

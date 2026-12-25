@@ -45,4 +45,4 @@ Key facts:
 
 - [Shop app on Google Play](https://play.google.com/store/apps/details?id=pk.almassdm.shop)
 - [YouTube channel](https://www.youtube.com/@almassdm)
-- [Guide video (Urdu)](https://www.youtube.com/watch?v=l5WzGZtbbJI): the whole system step by step
+- [Guide video (Urdu)](https://www.youtube.com/watch?v=0ylnycWgsN4): the whole system step by step

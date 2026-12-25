@@ -32,11 +32,12 @@
   .khata-customer-money { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 8px; }
   .khata-due-amount { font-size:24px; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
   .khata-paid-count { margin:6px 0 0; font-size:13px; font-weight:700; color:#5B6472; }
-  .khata-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  /* Each button takes the width its own words need, then shares the rest; a row too narrow for both stacks them. */
+  .khata-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
   .khata-btn-wa, .khata-btn-ink, .khata-btn-sun { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:50px; border:2.5px solid #0F1419; border-radius:14px; font-weight:800; font-size:15px; box-shadow:3px 3px 0 #0F1419; transition:transform .1s ease, box-shadow .1s ease; }
   .khata-btn-wa:active, .khata-btn-ink:active, .khata-btn-sun:active { transform:translate(2px,2px); box-shadow:1px 1px 0 #0F1419; }
   .khata-btn-wa svg, .khata-btn-ink svg, .khata-btn-sun svg { width:20px; height:20px; flex-shrink:0; }
-  .khata-actions > * { white-space:nowrap; padding:0 8px; min-width:0; }
+  .khata-actions > * { flex:1 1 auto; white-space:nowrap; padding:0 8px; }
   .khata-btn-wa { background:#25D366; color:#0F1419; }
   .khata-btn-ink { background:#0F1419; color:#fff; }
   .khata-btn-sun { background:#FFC83D; color:#0F1419; font-weight:900; text-transform:uppercase; letter-spacing:.02em; }
