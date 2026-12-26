@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import { prisma, runInTransaction, runInShopTransaction } from '../db/prisma.js';
-import { repo } from '../db/repositories/index.js';
+import { repo, type LockOrderTerms } from '../db/repositories/index.js';
 import { toDomainList } from '../db/mappers.js';
 import {
   AuthenticatedUser, LicensePack, LockOrder, LockOrderPaymentMethod, LockOrderStatus,
@@ -281,6 +281,11 @@ export class LockOrderService {
   /**
    * The platform confirms the money arrived, and the pack is issued.
    *
+   * `seen` is the order as it stood on the reviewer's screen. A shop may edit
+   * an order while it waits, so without this a 1-lock order could be raised to
+   * 500 after the reviewer loaded the page and be approved at the new size.
+   * An order that no longer matches is refused, and nothing is issued.
+   *
    * Everything happens in one transaction, in this order:
    *
    *   1. The order is moved PENDING -> APPROVED by compare-and-set. A second
@@ -294,6 +299,7 @@ export class LockOrderService {
    */
   public static async approve(params: {
     orderId: string;
+    seen: LockOrderTerms;
     actor: AuthenticatedUser;
     ipAddress?: string;
   }): Promise<{ order: LockOrderSummary; pack: LicensePack; licenses: number }> {
@@ -308,6 +314,12 @@ export class LockOrderService {
       );
     if (order.status !== 'PENDING') throw alreadyDecided();
 
+    const { size, totalPrice, amountPaid, paymentMethod, transactionId } = params.seen;
+    const seen: LockOrderTerms = { size, totalPrice, amountPaid, paymentMethod, transactionId };
+    const changedSinceSeen = () =>
+      AppError.conflict('The shop changed this order after you opened it. No locks were given. Check the new details, then decide.');
+    if ((Object.keys(seen) as (keyof LockOrderTerms)[]).some((key) => order[key] !== seen[key])) throw changedSinceSeen();
+
     const nowIso = new Date().toISOString();
     const reference = `${METHOD_LABELS[order.paymentMethod]} ${order.transactionId}`.slice(0, 80);
 
@@ -315,9 +327,13 @@ export class LockOrderService {
       const claimed = await repo.lockOrders.decide(
         order.id,
         { status: 'APPROVED', reviewedById: params.actor.userId, reviewedByName: params.actor.name, reviewedAt: nowIso },
-        tx
+        tx,
+        seen
       );
-      if (!claimed) throw alreadyDecided();
+      if (!claimed) {
+        const now = await repo.lockOrders.findById(order.id, tx);
+        throw now?.status === 'PENDING' ? changedSinceSeen() : alreadyDecided();
+      }
 
       const issued = await LicenseService.issuePack({
         dealerId: order.dealerId,

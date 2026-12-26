@@ -188,13 +188,27 @@ lockOrdersRouter.get(
  * Approve: the platform confirms the money arrived, and the pack is minted —
  * once, in the same transaction. Super admin only, for the reason given on
  * POST /api/licenses/packs: whoever can call this can print locks.
+ *
+ * The body repeats the order as the reviewer saw it. If the shop has edited it
+ * since, the approval is refused rather than applied to different terms.
  */
+const STALE_DASHBOARD = 'Reload the dashboard, then approve the order again.';
+const approveSchema = z.object({
+  size: z.number({ message: STALE_DASHBOARD }).int(),
+  totalPrice: z.number({ message: STALE_DASHBOARD }).int(),
+  amountPaid: z.number({ message: STALE_DASHBOARD }).int(),
+  paymentMethod: z.enum(['JAZZCASH', 'EASYPAISA', 'BANK_TRANSFER', 'RAAST'], { message: STALE_DASHBOARD }),
+  transactionId: z.string({ message: STALE_DASHBOARD }),
+});
+
 lockOrdersRouter.post(
   '/:id/approve',
   requireSuperAdmin,
+  validateBody(approveSchema),
   asyncHandler(async (req, res) => {
     const { order, pack, licenses } = await LockOrderService.approve({
       orderId: routeParam(req, 'id'),
+      seen: req.body as z.infer<typeof approveSchema>,
       actor: getAuthUser(req),
       ipAddress: clientIp(req),
     });

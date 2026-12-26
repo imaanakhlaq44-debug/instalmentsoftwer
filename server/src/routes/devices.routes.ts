@@ -356,7 +356,12 @@ devicesRouter.patch(
 /**
  * IMEI is the device's identity — changing it silently would break every future
  * command, so it gets its own endpoint with an explicit reason and a hard audit
- * entry. Super admin only.
+ * entry.
+ *
+ * Once the record holds a lock, a shop may only move it to an IMEI the
+ * connected handset itself reports: a typing mistake, or the other SIM slot.
+ * Any other IMEI is a different phone, and re-enrolling that one would reuse a
+ * lock that was sold for a single handset. Only a super admin can do that.
  */
 const correctImeiSchema = z.object({
   imei: z.string().trim().regex(/^\d{15}$/, 'IMEI must be exactly 15 digits.'),
@@ -379,6 +384,18 @@ devicesRouter.post(
     const clash = await repo.devices.findByImei(body.imei);
     if (clash && clash.id !== device.id) {
       throw AppError.conflict('Another device is already registered with this IMEI.');
+    }
+
+    if (user.role !== 'SUPER_ADMIN' && (await repo.deviceLicenses.findByDevice(device.id))) {
+      // Re-enrolling clears the credentials, so what a phone reported counts
+      // only while they stand: a second phone that tried to enrol does not.
+      const sameHandset =
+        Boolean(device.authTokenHash) && device.status !== 'PENDING' && (device.reportedImeis ?? []).includes(body.imei);
+      if (!sameHandset) {
+        throw AppError.forbidden(
+          'This phone already uses a lock, so its IMEI cannot be changed to another phone. Register the other phone as a new sale. If this is a mistake, contact Almas SDM.'
+        );
+      }
     }
 
     const previous = device.imei;

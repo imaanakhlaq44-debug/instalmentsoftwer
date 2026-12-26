@@ -29,6 +29,14 @@ async function placeOrder(overrides: Record<string, unknown> = {}): Promise<stri
   return res.body.order.id as string;
 }
 
+/** The super admin approves the order exactly as it stands. */
+async function approve(id: string) {
+  const { size, totalPrice, amountPaid, paymentMethod, transactionId } = (await repo.lockOrders.findById(id))!;
+  return as(ACCOUNTS.superAdmin)
+    .post(`/api/lock-orders/${id}/approve`)
+    .send({ size, totalPrice, amountPaid, paymentMethod, transactionId });
+}
+
 describe('a shop orders locks', () => {
   it('records the order at the price list, pending, and issues nothing', async () => {
     const before = await availableFor('dealer-1');
@@ -138,7 +146,7 @@ describe('a shop orders locks', () => {
     expect(await auditFor(id, 'LOCK_ORDER_CANCELLED')).toBe(1);
 
     // Cancelled means cancelled: the platform cannot approve it afterwards.
-    expect((await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`)).status).toBe(409);
+    expect((await approve(id)).status).toBe(409);
     expect((await as(ACCOUNTS.dealerAdmin).post('/api/lock-orders').send(transfer)).status).toBe(201);
   });
 });
@@ -149,7 +157,7 @@ describe('the platform decides an order', () => {
     const packsBefore = await packsFor('dealer-1');
     const id = await placeOrder();
 
-    const res = await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`);
+    const res = await approve(id);
 
     expect(res.status).toBe(200);
     expect(res.body.licenses).toBe(30);
@@ -176,7 +184,7 @@ describe('the platform decides an order', () => {
     // As if the order had been placed under the old price list (Rs 800 a lock for 30).
     await repo.lockOrders.update(id, { unitPrice: 800, totalPrice: 24_000 });
 
-    const res = await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`);
+    const res = await approve(id);
     expect(res.body.pack).toMatchObject({ size: 30, unitPrice: 800, totalPrice: 24_000 });
   });
 
@@ -184,8 +192,8 @@ describe('the platform decides an order', () => {
     const id = await placeOrder();
     const before = await availableFor('dealer-1');
 
-    expect((await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`)).status).toBe(200);
-    const second = await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`);
+    expect((await approve(id)).status).toBe(200);
+    const second = await approve(id);
 
     expect(second.status).toBe(409);
     expect(await availableFor('dealer-1')).toBe(before + 30);
@@ -198,7 +206,7 @@ describe('the platform decides an order', () => {
     const before = await availableFor('dealer-1');
 
     const results = await Promise.all(
-      [1, 2, 3, 4].map(() => as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`))
+      [1, 2, 3, 4].map(() => approve(id))
     );
 
     expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
@@ -211,7 +219,7 @@ describe('the platform decides an order', () => {
     // An impossible size makes LicenseService refuse inside the transaction.
     await repo.lockOrders.update(id, { size: 9_999 });
 
-    const res = await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`);
+    const res = await approve(id);
 
     expect(res.status).toBe(400);
     expect((await repo.lockOrders.findById(id))?.status).toBe('PENDING');
@@ -241,14 +249,14 @@ describe('the platform decides an order', () => {
     const mine = await as(ACCOUNTS.dealerAdmin).get('/api/lock-orders');
     expect(mine.body.orders[0].rejectionReason).toMatch(/No payment/);
 
-    expect((await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/approve`)).status).toBe(409);
+    expect((await approve(id)).status).toBe(409);
     expect((await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${id}/reject`).send({ reason: 'Again, for luck.' })).status).toBe(409);
     expect((await as(ACCOUNTS.dealerAdmin).post(`/api/lock-orders/${id}/cancel`)).status).toBe(409);
     expect(await availableFor('dealer-1')).toBe(before);
   });
 
   it('answers 404 for an order that does not exist', async () => {
-    expect((await as(ACCOUNTS.superAdmin).post('/api/lock-orders/lord-missing/approve')).status).toBe(404);
+    expect((await as(ACCOUNTS.superAdmin).post('/api/lock-orders/lord-missing/approve').send({ ...transfer, totalPrice: 21_000 })).status).toBe(404);
     expect((await as(ACCOUNTS.superAdmin).post('/api/lock-orders/lord-missing/reject').send({ reason: 'Not found anywhere.' })).status).toBe(404);
   });
 });
@@ -371,7 +379,7 @@ describe('a new shop, from sign-up to its first locks', () => {
     // The new owner cannot wave their own order through.
     expect((await anonymous().post(`/api/lock-orders/${placed.body.order.id}/approve`).set(owner)).status).toBe(403);
 
-    expect((await as(ACCOUNTS.superAdmin).post(`/api/lock-orders/${placed.body.order.id}/approve`)).status).toBe(200);
+    expect((await approve(placed.body.order.id)).status).toBe(200);
     expect(await availableFor(dealerId)).toBe(10);
     expect((await repo.dealers.findById(dealerId))?.requestedPackSize ?? null).toBeNull();
 

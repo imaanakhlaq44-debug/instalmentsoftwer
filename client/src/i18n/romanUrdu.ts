@@ -1249,6 +1249,8 @@ export const ROMAN_URDU: Record<string, string> = {
     'Jis nayi dukaan ne abhi payment nahin bheji woh yahan nazar aayegi.',
   'Could not load the lock orders': 'Lock orders load nahin hue',
   'Could not approve the order': 'Order manzoor nahin hua',
+  'The shop changed this order after you opened it. No locks were given. Check the new details, then decide.': 'Aap ke kholne ke baad dukan ne yeh order badal diya. Koi lock nahin diya gaya. Nayi tafseel dekh kar faisla karein.',
+  'This phone already uses a lock, so its IMEI cannot be changed to another phone. Register the other phone as a new sale. If this is a mistake, contact Almas SDM.': 'Is phone par lock lag chuka hai, is liye is ka IMEI kisi doosre phone ka nahin ho sakta. Doosra phone nayi sale mein darj karein. Agar yeh ghalti hai to Almas SDM se rabta karein.',
   'Could not reject the order': 'Order rad nahin hua',
   'Could not save the payment instructions': 'Payment ki detail save nahin hui',
   'This order has already been decided. Locks are issued once per order and will not be issued again.':
