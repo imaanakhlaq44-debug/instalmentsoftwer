@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, readdir, cp } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
@@ -464,6 +465,11 @@ async function build() {
     HAS_APP
       ? html.replace(/<!--\s*\/?signin\s*-->/g, '')
       : html.replace(/<!--\s*signin\s*-->[\s\S]*?<!--\s*\/signin\s*-->/g, '');
+  // The font is cut again when the site gains new Urdu words, and browsers keep a
+  // copy for a week. An old copy lacks the new shapes, so its address follows its content.
+  const FONT = '/fonts/jameel-noori-nastaleeq.woff2';
+  const fontHash = createHash('sha256').update(await readFile(path.join(ROOT, 'public', FONT))).digest('hex').slice(0, 8);
+  const withFont = (doc) => doc.replaceAll(FONT, `${FONT}?v=${fontHash}`);
   const layout = withSignin(rawLayout).replaceAll('/styles.css', `/styles.css?v=${BUILD_VERSION}`);
   const pages = (await readdir(path.join(SRC, 'pages'))).filter((f) => f.endsWith('.html'));
   const realTestimonials = await readTestimonials();
@@ -516,7 +522,7 @@ async function build() {
           // In-page anchors on the home page point back at it from here.
           .replace(/(<a\b[^>]*\shref=")#/g, `$1${pagePath('index.html', lang)}#`);
       const html = shell(homeDoc.slice(0, open)) + `<main>\n${body}\n</main>` + shell(homeDoc.slice(close + '</main>'.length));
-      await writeFile(outFile, withSignin(html).replaceAll('{{appUrl}}', APP_URL), 'utf8');
+      await writeFile(outFile, withFont(withSignin(html).replaceAll('{{appUrl}}', APP_URL)), 'utf8');
       process.stdout.write(`  ${pagePath(file, lang)} (home layout)\n`);
       continue;
     }
@@ -542,7 +548,7 @@ async function build() {
         faqJsonLd(doc),
       ].filter(Boolean).join('\n    ');
       const out = withSignin(doc).replaceAll('{{appUrl}}', APP_URL).replace('{{seo}}', seo);
-      await writeFile(outFile, out, 'utf8');
+      await writeFile(outFile, withFont(out), 'utf8');
       process.stdout.write(`  ${pagePath(file, lang)} (own layout)\n`);
       continue;
     }

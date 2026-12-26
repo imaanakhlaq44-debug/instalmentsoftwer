@@ -1,8 +1,8 @@
 """Cuts Jameel Noori Nastaleeq down to what the site's Urdu text needs.
 
 The full font is 13.8 MB, because it holds some 20,000 ready-made joined shapes.
-This keeps the shapes the site's own words use, plus every plain joined letter,
-so a word added later still reads correctly before the font is cut again.
+This keeps the shapes the site's own words use, plus every plain joined letter.
+Run it again after adding Urdu text: a new word can come out with letters missing.
 
     pip install fonttools brotli uharfbuzz
     npm run build
