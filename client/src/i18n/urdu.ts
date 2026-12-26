@@ -1323,6 +1323,8 @@ export const URDU: Record<string, string> = {
   "A new shop that has not sent its payment yet appears here.": "جس نئی دکان نے ابھی ادائیگی نہیں بھیجی وہ یہاں نظر آئے گی۔",
   "Could not load the lock orders": "لاک آرڈر لوڈ نہیں ہوئے",
   "Could not approve the order": "آرڈر منظور نہیں ہوا",
+  "The shop changed this order after you opened it. No locks were given. Check the new details, then decide.": "آپ کے کھولنے کے بعد دکان نے یہ آرڈر بدل دیا۔ کوئی لاک نہیں دیا گیا۔ نئی تفصیل دیکھ کر فیصلہ کریں۔",
+  "This phone already uses a lock, so its IMEI cannot be changed to another phone. Register the other phone as a new sale. If this is a mistake, contact Almas SDM.": "اس فون پر لاک لگ چکا ہے، اس لیے اس کا IMEI کسی دوسرے فون کا نہیں ہو سکتا۔ دوسرا فون نئی سیل میں درج کریں۔ اگر یہ غلطی ہے تو الماس ایس ڈی ایم سے رابطہ کریں۔",
   "Could not reject the order": "آرڈر رد نہیں ہوا",
   "Could not save the payment instructions": "ادائیگی کی تفصیل محفوظ نہیں ہوئی",
   "This order has already been decided. Locks are issued once per order and will not be issued again.": "اس آرڈر کا فیصلہ پہلے ہو چکا ہے۔ ہر آرڈر پر لاک صرف ایک دفعہ ملتے ہیں، دوبارہ نہیں ملیں گے۔",

@@ -275,6 +275,37 @@ describe('PII masking, admin alert resolution & tamper filters', () => {
     expect(reEnrolled.status).toBe(200);
     expect(reEnrolled.body.tamperFlags).toEqual([]);
   });
+
+  it('does not let a shop move a used lock to another phone by changing the IMEI', async () => {
+    const other = '490154203237518';
+    const { device } = await enrollWithDualSim();
+    const correct = (account: string, imei = other) =>
+      as(account).post(`/api/devices/${device.id}/correct-imei`).send({ imei, reason: 'Typed wrongly at the counter.' });
+
+    expect((await correct(ACCOUNTS.dealerAdmin)).status).toBe(403);
+
+    // Nor after a re-enrol, with the other phone having tried to connect.
+    await as(ACCOUNTS.dealerAdmin).post(`/api/devices/${device.id}/re-enroll`).send({ reason: 'Phone was wiped' });
+    const qr = await as(ACCOUNTS.dealerAdmin).post('/api/enrollment/generate').send({ deviceId: device.id, qrType: 'STANDARD' });
+    const attempt = await anonymous().post('/api/dpc/enroll').send({
+      token: qr.body.token.token, dpcVersion: '1.4.0', imeis: [other], serialNumber: 'SN-OTHER', isDeviceOwner: true,
+    });
+    expect(attempt.status).toBe(409);
+    expect((await repo.devices.findById(device.id))!.reportedImeis).toContain(other);
+    expect((await correct(ACCOUNTS.dealerAdmin)).status).toBe(403);
+    expect((await repo.devices.findById(device.id))!.imei).toBe(device.imei);
+
+    expect((await correct(ACCOUNTS.superAdmin)).status).toBe(200);
+  });
+
+  it('still lets a shop fix a mistyped IMEI before the phone has used a lock', async () => {
+    const { device } = await pendingDeviceWithToken();
+    expect(await repo.deviceLicenses.findByDevice(device.id)).toBeUndefined();
+    const res = await as(ACCOUNTS.dealerAdmin)
+      .post(`/api/devices/${device.id}/correct-imei`)
+      .send({ imei: '490154203237518', reason: 'Typed wrongly at the counter.' });
+    expect(res.status).toBe(200);
+  });
 });
 
 describe('Silent-heartbeat watchdog (>72h offline)', () => {

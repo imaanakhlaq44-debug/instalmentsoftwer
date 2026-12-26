@@ -158,6 +158,29 @@ describe('platform home', () => {
 });
 
 describe('lock orders', () => {
+  it('sends the order as it was shown, and reloads when the shop has changed it', async () => {
+    const order = {
+      id: 'lord-1', dealerId: 'dealer-1', dealerName: 'Al-Madina Mobile Hub', dealerCity: 'Lahore',
+      dealerPhone: '0300-1234567', ownerName: 'Kashif Ali', size: 1, unitPrice: 800, totalPrice: 800,
+      amountPaid: 800, status: 'PENDING', paymentMethod: 'JAZZCASH', transactionId: 'JC-1', hasProof: false,
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    const refusal = 'The shop changed this order after you opened it. No locks were given. Check the new details, then decide.';
+    const api = open(<PlatformOrdersPage />, {
+      'GET /lock-orders': { orders: [order], paymentInstructions: '', maxPendingOrders: 3 },
+      'POST /lock-orders/lord-1/approve': fail(409, refusal),
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Payment received: give 1 locks' }));
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(api.to('POST /lock-orders/lord-1/approve')[0].body).toEqual({
+      size: 1, totalPrice: 800, amountPaid: 800, paymentMethod: 'JAZZCASH', transactionId: 'JC-1',
+    });
+    await waitFor(() => expect(api.to('GET /lock-orders').length).toBeGreaterThan(1));
+  });
+
   it('gives a waiting shop its pack only after the owner confirms payment', async () => {
     const api = open(<PlatformOrdersPage />, { 'POST /licenses/packs': { message: '25 locks given to New Star Mobiles' } });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);

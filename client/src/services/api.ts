@@ -1,4 +1,5 @@
 import type { CustomerOnFile } from '../components/modals/RecordOnFile.js';
+import type { LockOrder } from '../utils/lockOrders.js';
 const API_BASE = '/api';
 
 export const TOKEN_STORAGE_KEY = 'emi_auth_token';
@@ -687,9 +688,16 @@ export class ApiService {
     return this.request<{ proofImage: string }>(`/lock-orders/${orderId}/proof`);
   }
 
-  /** Super admin only — confirms the payment and issues the pack, once. */
-  static approveLockOrder(orderId: string) {
-    return this.request<any>(`/lock-orders/${orderId}/approve`, { method: 'POST' });
+  /**
+   * Super admin only — confirms the payment and issues the pack, once. Sends the
+   * order as it was shown, so the server can refuse one the shop has since edited.
+   */
+  static approveLockOrder(order: LockOrder) {
+    const { size, totalPrice, amountPaid, paymentMethod, transactionId } = order;
+    return this.request<any>(`/lock-orders/${order.id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ size, totalPrice, amountPaid, paymentMethod, transactionId }),
+    });
   }
 
   /** Super admin only. */

@@ -150,6 +150,9 @@ export const licensePacks = {
   },
 };
 
+/** The parts of a lock order the platform decides on. */
+export type LockOrderTerms = Pick<LockOrder, 'size' | 'totalPrice' | 'amountPaid' | 'paymentMethod' | 'transactionId'>;
+
 export const lockOrders = {
   ...makeRepository<LockOrder>('lockOrder'),
 
@@ -159,9 +162,12 @@ export const lockOrders = {
    * Returns false when somebody else decided it first. Two approvals racing for
    * the same order therefore cannot both go on to mint a pack — the second one
    * blocks on the row, then finds it no longer PENDING.
+   *
+   * `asSeen` narrows it further, to an order that still says what the caller
+   * read: an approval must not land on an order edited in between.
    */
-  async decide(id: string, updates: Partial<LockOrder>, tx?: Tx): Promise<boolean> {
-    return (await this.updateMany({ id, status: 'PENDING' }, updates, tx)) === 1;
+  async decide(id: string, updates: Partial<LockOrder>, tx?: Tx, asSeen?: LockOrderTerms): Promise<boolean> {
+    return (await this.updateMany({ ...asSeen, id, status: 'PENDING' }, updates, tx)) === 1;
   },
 };
 

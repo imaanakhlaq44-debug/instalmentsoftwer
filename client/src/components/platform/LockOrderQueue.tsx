@@ -64,7 +64,7 @@ export const LockOrderQueue: React.FC<{ onChanged?: () => void }> = ({ onChanged
     if (!ok) return;
     try {
       setWorking(order.id);
-      const res = await ApiService.approveLockOrder(order.id);
+      const res = await ApiService.approveLockOrder(order);
       showToast(res.message || `${order.size} locks given to ${order.dealerName}`, 'success');
     } catch (err: any) {
       showToast(err?.message || 'Could not approve the order', 'error');
