@@ -25,6 +25,8 @@ Key facts:
 - [IMEI block for unpaid instalments](https://almassdm.pro/imei-block.html): why a PTA / IMEI block is not a recovery tool for shops, and what works instead
 - [The handset app](https://almassdm.pro/dpc.html): what the on-phone device policy controller can and cannot do
 - [Contract and data](https://almassdm.pro/legal.html): the customer agreement, what data is collected, and the limits placed on dealers
+- [Terms and conditions](https://almassdm.pro/terms.html): accounts, prices, delivery of locks, what is not allowed, complaints
+- [Refund policy](https://almassdm.pro/refund-policy.html): unused locks are refundable within 7 days of payment, used locks are not
 
 ## Blog
 
@@ -40,6 +42,8 @@ Key facts:
 - [قسط نہ دینے پر موبائل بلاک — آئی ایم ای آئی بلاک یا فون لاک؟](https://almassdm.pro/ur/imei-block.html)
 - [قسط والے فون کی لاک ایپ (اینڈرائیڈ)](https://almassdm.pro/ur/dpc.html)
 - [قسط کا معاہدہ، ڈیٹا اور پرائیویسی](https://almassdm.pro/ur/legal.html)
+- [دکانوں کے لیے شرائط و ضوابط](https://almassdm.pro/ur/terms.html)
+- [لاک کی رقم کی واپسی اور آرڈر منسوخی کی پالیسی](https://almassdm.pro/ur/refund-policy.html)
 
 ## Optional
 
