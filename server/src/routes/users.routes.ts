@@ -147,6 +147,8 @@ usersRouter.patch(
   if (body.phone !== undefined) updates.phone = normalizePhone(body.phone);
   if (body.role !== undefined) updates.role = body.role;
   if (body.active !== undefined) updates.active = body.active;
+  // The session goes too, so enabling the account later does not bring it back.
+  if (body.active === false) updates.sessionVersion = (target.sessionVersion ?? 0) + 1;
 
   // Keep the customer binding consistent with the role, exactly as on create:
   // a CUSTOMER login must point at a customer of this dealer, and a staff login
@@ -232,7 +234,8 @@ usersRouter.delete(
     throw AppError.forbidden('Only a super admin can deactivate a super admin account.');
   }
 
-  await repo.users.update(target.id, { active: false });
+  // The session goes too, so enabling the account later does not bring it back.
+  await repo.users.update(target.id, { active: false, sessionVersion: (target.sessionVersion ?? 0) + 1 });
 
   await AuditService.log({
     dealerId: target.dealerId,

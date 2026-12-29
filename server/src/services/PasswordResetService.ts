@@ -9,6 +9,7 @@ import { hashPassword, validatePasswordStrength } from '../utils/password.js';
 import { AuditService } from './AuditService.js';
 import { SmsAggregatorService } from './SmsAggregatorService.js';
 import { EmailService } from './EmailService.js';
+import { LoginGuard } from './LoginGuard.js';
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -228,6 +229,7 @@ export class PasswordResetService {
       failedLoginAttempts: 0,
       lockedUntil: undefined,
     });
+    LoginGuard.forget(user.email);
 
     await AuditService.log({
       dealerId: user.dealerId,
@@ -289,12 +291,15 @@ export class PasswordResetService {
     if (count === 0) throw new AppError(BAD_CODE, 400);
 
     await repo.users.update(user.id, {
+      // Every open session ends: the old password may be in the wrong hands.
+      sessionVersion: (user.sessionVersion ?? 0) + 1,
       passwordHash: hashPassword(params.newPassword),
       passwordChangedAt: nowIso,
       mustChangePassword: false,
       failedLoginAttempts: 0,
       lockedUntil: undefined,
     });
+    LoginGuard.forget(user.email);
 
     await AuditService.log({
       dealerId: user.dealerId,

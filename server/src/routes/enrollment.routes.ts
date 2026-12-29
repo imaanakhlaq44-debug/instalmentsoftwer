@@ -15,7 +15,9 @@ import {
 import { validateBody, validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { enumFilter, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { sanitizeDevice } from '../utils/mask.js';
+import { EnrollmentTokenStatus } from '../generated/prisma/enums.js';
 
 export const enrollmentRouter = Router();
 
@@ -72,7 +74,7 @@ enrollmentRouter.get(
 );
 
 const listQuerySchema = paginationSchema.extend({
-  status: z.string().trim().max(20).optional(),
+  status: enumFilter(EnrollmentTokenStatus),
   dealerId: z.string().trim().max(64).optional(),
 });
 
@@ -147,6 +149,11 @@ enrollmentRouter.post(
       if (!device) throw AppError.notFound('Device');
       assertDealerAccess(req, device.dealerId, 'device');
     }
+    if (body.customerId) {
+      // The code list shows the customer's name, so the customer must be this shop's.
+      const customer = await repo.customers.findById(body.customerId);
+      if (!customer || customer.dealerId !== dealerId) throw AppError.notFound('Customer');
+    }
 
     const token = await EnrollmentService.generateToken({
       dealerId,
@@ -191,7 +198,12 @@ enrollmentRouter.post(
       deviceId: body.deviceId,
       ipAddress: clientIp(req),
     });
-    res.json(result);
+    // The credential belongs to the phone, which redeems its code at /api/dpc/enroll.
+    res.json({
+      success: result.success,
+      message: result.message,
+      device: sanitizeDevice(result.device, getAuthUser(req).role),
+    });
   })
 );
 

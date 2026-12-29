@@ -22,7 +22,8 @@ import { validateBody, validateQuery, getQuery } from '../middleware/validate.js
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { sanitizeCustomer, sanitizeDevice, maskImei } from '../utils/mask.js';
-import { isoDateSchema, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { dateFilterSchema, enumFilter, isoDateSchema, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { InstallmentStatus, PlanStatus } from '../generated/prisma/enums.js';
 
 export const installmentsRouter = Router();
 
@@ -31,7 +32,7 @@ export const installmentsRouter = Router();
 // ---------------------------------------------------------------------------
 
 const plansQuerySchema = paginationSchema.extend({
-  status: z.string().trim().max(20).optional(),
+  status: enumFilter(PlanStatus),
   search: z.string().trim().max(120).optional(),
   dealerId: z.string().trim().max(64).optional(),
 });
@@ -127,9 +128,9 @@ installmentsRouter.get('/plans/:id', asyncHandler(async (req, res) => {
 
 const listQuerySchema = paginationSchema.extend({
   planId: z.string().trim().max(64).optional(),
-  status: z.string().trim().max(20).optional(),
+  status: enumFilter(InstallmentStatus),
   customerId: z.string().trim().max(64).optional(),
-  dueBefore: z.string().trim().max(30).optional(),
+  dueBefore: dateFilterSchema,
   dealerId: z.string().trim().max(64).optional(),
 });
 

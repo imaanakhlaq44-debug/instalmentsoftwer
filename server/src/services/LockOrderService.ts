@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 
-import { prisma, runInTransaction, runInShopTransaction } from '../db/prisma.js';
+import { prisma, runInTransaction, runInShopTransaction, type Tx } from '../db/prisma.js';
 import { repo, type LockOrderTerms } from '../db/repositories/index.js';
 import { toDomainList } from '../db/mappers.js';
 import {
@@ -100,25 +100,6 @@ export class LockOrderService {
 
     const transactionId = params.transactionId.trim();
 
-    const pending = await repo.lockOrders.count({ dealerId: params.dealerId, status: 'PENDING' });
-    if (pending >= MAX_PENDING_ORDERS_PER_DEALER) {
-      throw AppError.conflict(
-        `You already have ${pending} orders waiting to be checked. Please wait for those before sending another.`
-      );
-    }
-
-    // One transfer pays for one order. The same transaction ID turning up twice
-    // is either a double-click or an attempt to be paid for twice; a rejected
-    // or cancelled order frees its ID so an honest mistake can be corrected.
-    const reused = await repo.lockOrders.findFirst({
-      paymentMethod: params.paymentMethod,
-      transactionId: { equals: transactionId, mode: 'insensitive' },
-      status: { in: ['PENDING', 'APPROVED'] },
-    });
-    if (reused) {
-      throw AppError.conflict('This transaction ID has already been used for a lock order.');
-    }
-
     const order: LockOrder = {
       id: `lord-${uuidv4().substring(0, 8)}`,
       dealerId: params.dealerId,
@@ -136,7 +117,17 @@ export class LockOrderService {
       createdAt: new Date().toISOString(),
     };
 
+    // Checked and written under the platform-wide lock: orders sent at the same
+    // moment, even by different shops, are looked at one after the other.
     const created = await runInTransaction(async (tx) => {
+      const pending = await repo.lockOrders.count({ dealerId: params.dealerId, status: 'PENDING' }, tx);
+      if (pending >= MAX_PENDING_ORDERS_PER_DEALER) {
+        throw AppError.conflict(
+          `You already have ${pending} orders waiting to be checked. Please wait for those before sending another.`
+        );
+      }
+      await this.assertTransactionIdFree({ paymentMethod: params.paymentMethod, transactionId }, tx);
+
       const row = await repo.lockOrders.create(order, tx);
       await AuditService.log(
         {
@@ -159,6 +150,30 @@ export class LockOrderService {
     });
 
     return summarise(created);
+  }
+
+  /**
+   * One transfer pays for one order. The same transaction ID turning up twice
+   * is either a double-click or an attempt to be paid for twice; a rejected
+   * or cancelled order frees its ID so an honest mistake can be corrected.
+   *
+   * Must run inside `runInTransaction` with no shop named: IDs are unique
+   * across shops, so only the platform-wide lock makes the answer hold.
+   */
+  private static async assertTransactionIdFree(
+    order: { id?: string; paymentMethod: LockOrderPaymentMethod; transactionId: string },
+    tx: Tx
+  ): Promise<void> {
+    const reused = await repo.lockOrders.findFirst(
+      {
+        ...(order.id ? { id: { not: order.id } } : {}),
+        paymentMethod: order.paymentMethod,
+        transactionId: { equals: order.transactionId, mode: 'insensitive' },
+        status: { in: ['PENDING', 'APPROVED'] },
+      },
+      tx
+    );
+    if (reused) throw AppError.conflict('This transaction ID has already been used for a lock order.');
   }
 
   /** The shop withdraws an order nobody has decided yet — a mistyped ID, say. */
@@ -232,15 +247,6 @@ export class LockOrderService {
       updates.transactionId = transactionId;
       said.push(`transaction ID ${order.transactionId} -> ${transactionId}`);
     }
-    if (updates.paymentMethod || updates.transactionId) {
-      const reused = await repo.lockOrders.findFirst({
-        id: { not: order.id },
-        paymentMethod: method,
-        transactionId: { equals: transactionId, mode: 'insensitive' },
-        status: { in: ['PENDING', 'APPROVED'] },
-      });
-      if (reused) throw AppError.conflict('This transaction ID has already been used for a lock order.');
-    }
     if (changes.amountPaid !== undefined && changes.amountPaid !== order.amountPaid) {
       updates.amountPaid = changes.amountPaid;
       said.push(`amount paid Rs ${order.amountPaid} -> Rs ${changes.amountPaid}`);
@@ -256,7 +262,10 @@ export class LockOrderService {
 
     if (said.length === 0) return summarise(order);
 
-    await runInShopTransaction(order.dealerId, async (tx) => {
+    await runInTransaction(async (tx) => {
+      if (updates.paymentMethod || updates.transactionId) {
+        await this.assertTransactionIdFree({ id: order.id, paymentMethod: method, transactionId }, tx);
+      }
       const done = await repo.lockOrders.decide(order.id, updates, tx);
       if (!done) throw AppError.conflict('This order was decided a moment ago and can no longer be changed.');
       await AuditService.log(

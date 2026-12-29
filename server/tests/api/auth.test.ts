@@ -88,18 +88,14 @@ describe('POST /api/auth/login', () => {
   });
 
   it('resets the failure counter after a successful sign-in', async () => {
-    for (let i = 0; i < 3; i++) {
-      await anonymous()
-        .post('/api/auth/login')
-        .send({ email: 'usman@almadinamobiles.pk', password: 'WrongPassword#1' });
+    const attempt = (password: string) =>
+      anonymous().post('/api/auth/login').send({ email: 'usman@almadinamobiles.pk', password });
+
+    // Eight wrong passwords in all, but never five in a row.
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < 4; i++) await attempt('WrongPassword#1').expect(401);
+      await attempt(SEED_PASSWORD).expect(200);
     }
-    expect((await repo.users.findById(ACCOUNTS.dealerStaff))!.failedLoginAttempts).toBe(3);
-
-    await anonymous()
-      .post('/api/auth/login')
-      .send({ email: 'usman@almadinamobiles.pk', password: SEED_PASSWORD });
-
-    expect((await repo.users.findById(ACCOUNTS.dealerStaff))!.failedLoginAttempts).toBe(0);
   });
 });
 

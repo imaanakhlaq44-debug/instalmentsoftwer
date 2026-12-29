@@ -427,7 +427,7 @@ customersRouter.post('/', requireDealerStaff, validateBody(createSchema), asyncH
   }
 
   if (body.device) {
-    if (await repo.devices.findByImei(body.device.imei)) {
+    if (await repo.devices.findByImei(body.device.imei, dealerId)) {
       throw new AppError('This IMEI is already registered. If the phone was taken back, the shop owner can close the old registration first.', 409, { code: 'IMEI_REGISTERED' });
     }
 

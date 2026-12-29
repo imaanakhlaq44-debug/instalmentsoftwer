@@ -39,10 +39,10 @@ jobs:
           java-version: 17
 
       # Default packages include the removed legacy `tools` package; see ci.yml.
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       # A release APK that fails its own unit tests is not a release.
       - name: Test
@@ -124,7 +124,7 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 7
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: ${{ steps.apk.outputs.path }}

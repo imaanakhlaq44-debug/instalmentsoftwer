@@ -5,10 +5,10 @@ import { AuditService } from './AuditService.js';
 import { config } from '../config.js';
 import { hashPassword, verifyPassword, needsRehash, validatePasswordStrength } from '../utils/password.js';
 import { AppError } from '../utils/AppError.js';
+import { LoginGuard, LOCKOUT_MINUTES, MAX_FAILED_ATTEMPTS } from './LoginGuard.js';
 
-/** Account is temporarily blocked after this many consecutive failures. */
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
+/** Compared against when no account has the typed email, so that answer takes as long as any other. */
+const NO_ACCOUNT_HASH = hashPassword('no account has this password');
 
 export interface PublicUser {
   id: string;
@@ -54,33 +54,28 @@ export class AuthService {
       throw new AppError('Email and password are required.', 400);
     }
 
+    const attempts = LoginGuard.attempt(email, ipAddress);
     const user = await repo.users.findByEmail(String(email));
 
     // Uniform message: never reveal whether the email exists.
     const invalidCredentials = () => new AppError('Invalid email or password.', 401);
 
     if (!user) {
-      // Burn roughly the same time a real bcrypt comparison would take, so an
-      // attacker cannot distinguish "no such user" from "wrong password".
-      verifyPassword(password, '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi');
+      // Burn the same time a real bcrypt comparison takes, so an attacker
+      // cannot distinguish "no such user" from "wrong password".
+      verifyPassword(password, NO_ACCOUNT_HASH);
       throw invalidCredentials();
-    }
-
-    if (!user.active) {
-      throw new AppError('This account has been deactivated. Please contact your administrator.', 403);
-    }
-
-    if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
-      const minutesLeft = Math.ceil((new Date(user.lockedUntil).getTime() - Date.now()) / 60_000);
-      throw new AppError(
-        `Too many failed login attempts. Try again in ${minutesLeft} minute(s).`,
-        429
-      );
     }
 
     if (!verifyPassword(password, user.passwordHash)) {
-      await this.registerFailedAttempt(user, ipAddress);
+      if (attempts === MAX_FAILED_ATTEMPTS) await this.logLockout(user, ipAddress);
       throw invalidCredentials();
+    }
+    LoginGuard.succeeded(email, ipAddress);
+
+    // Said only to somebody who knows the password.
+    if (!user.active) {
+      throw new AppError('This account has been deactivated. Please contact your administrator.', 403);
     }
 
     // Successful login — upgrade any legacy plain-text password in place.
@@ -122,28 +117,20 @@ export class AuthService {
     };
   }
 
-  private static async registerFailedAttempt(user: User, ipAddress?: string): Promise<void> {
-    const attempts = (user.failedLoginAttempts || 0) + 1;
-    const updates: Partial<User> = { failedLoginAttempts: attempts };
-
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-      updates.lockedUntil = new Date(Date.now() + LOCKOUT_MINUTES * 60_000).toISOString();
-      updates.failedLoginAttempts = 0;
-
-      await AuditService.log({
-        dealerId: user.dealerId,
-        userId: user.id,
-        actorName: user.name,
-        actorRole: user.role,
-        action: 'ACCOUNT_LOCKED',
-        targetType: 'USER',
-        targetId: user.id,
-        details: `Account locked for ${LOCKOUT_MINUTES} minutes after ${MAX_FAILED_ATTEMPTS} failed login attempts.`,
-        ipAddress,
-      });
-    }
-
-    await repo.users.update(user.id, updates);
+  private static async logLockout(user: User, ipAddress?: string): Promise<void> {
+    await AuditService.log({
+      dealerId: user.dealerId,
+      userId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
+      action: 'ACCOUNT_LOCKED',
+      targetType: 'USER',
+      targetId: user.id,
+      details:
+        `Sign-in from this network blocked for ${LOCKOUT_MINUTES} minutes after ` +
+        `${MAX_FAILED_ATTEMPTS} failed login attempts.`,
+      ipAddress,
+    });
   }
 
   public static issueToken(user: User): string {
@@ -197,9 +184,13 @@ export class AuthService {
     const user = await repo.users.findById(params.userId);
     if (!user) throw new AppError('User not found.', 404);
 
+    // Whoever holds an open session must not be able to guess the password with it.
+    const guardKey = `change-password:${user.id}`;
+    LoginGuard.attempt(guardKey, params.ipAddress);
     if (!verifyPassword(params.currentPassword, user.passwordHash)) {
       throw new AppError('Current password is incorrect.', 401);
     }
+    LoginGuard.succeeded(guardKey, params.ipAddress);
 
     if (params.currentPassword === params.newPassword) {
       throw new AppError('New password must be different from the current password.', 400);
@@ -218,6 +209,7 @@ export class AuthService {
       failedLoginAttempts: 0,
       lockedUntil: undefined,
     });
+    LoginGuard.forget(user.email);
 
     await AuditService.log({
       dealerId: user.dealerId,
@@ -265,6 +257,7 @@ export class AuthService {
       failedLoginAttempts: 0,
       lockedUntil: undefined,
     });
+    LoginGuard.forget(target.email);
 
     await AuditService.log({
       dealerId: target.dealerId,

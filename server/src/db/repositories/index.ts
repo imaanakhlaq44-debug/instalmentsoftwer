@@ -10,6 +10,7 @@
 import { prisma, Tx } from '../prisma.js';
 import { makeRepository, delegate, toSkipTake, Page, PageArgs } from './base.js';
 import { toDomainList } from '../mappers.js';
+import { PaymentMethod } from '../../generated/prisma/enums.js';
 import {
   Dealer, User, Customer, Device, EnrollmentToken, InstallmentPlan, Installment,
   Payment, Transaction, DeviceActionLog, AuditLog, DevicePolicy,
@@ -81,6 +82,13 @@ export interface PaymentFilters {
 /** Case-insensitive `LIKE %needle%`, executed by the database. */
 function contains(needle: string) {
   return { contains: needle, mode: 'insensitive' as const };
+}
+
+/** Payment methods whose name holds the searched text. An enum column cannot be searched as text. */
+function matchingMethods(needle: string): { paymentMethod: { in: PaymentMethod[] } }[] {
+  const wanted = needle.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const found = Object.values(PaymentMethod).filter((m) => m.includes(wanted));
+  return wanted && found.length > 0 ? [{ paymentMethod: { in: found } }] : [];
 }
 
 // ---------------------------------------------------------------------------
@@ -311,9 +319,22 @@ export const SILENT_STATUSES: Array<'ACTIVE' | 'OVERDUE' | 'LOCK_PENDING' | 'LOC
 export const devices = {
   ...makeRepository<Device>('device'),
 
-  /** The live registration holding this IMEI. Closed (retired) ones do not count. */
-  findByImei(imei: string, tx?: Tx): Promise<Device | undefined> {
-    return this.findFirst({ imei, retiredAt: null }, tx);
+  /**
+   * The live registration holding this IMEI. Closed (retired) ones do not count.
+   *
+   * With a shop named: that shop's own registration, else another shop's phone
+   * with a lock. Another shop's sale WITHOUT a lock costs nothing to make, so it
+   * must not keep the shop that has the phone from registering it.
+   */
+  async findByImei(imei: string, dealerId?: string | null, tx?: Tx): Promise<Device | undefined> {
+    const rows = await this.findMany(
+      {
+        where: { imei, retiredAt: null, ...(dealerId ? { OR: [{ noLock: false }, { dealerId }] } : {}) },
+        orderBy: { noLock: 'asc' },
+      },
+      tx
+    );
+    return rows.find((d) => d.dealerId === dealerId) ?? rows[0];
   },
 
   findByCustomer(customerId: string, tx?: Tx): Promise<Device[]> {
@@ -601,7 +622,7 @@ export const payments = {
       where.OR = [
         { referenceNumber: contains(args.search) },
         { receiptNumber: contains(args.search) },
-        { paymentMethod: contains(args.search) },
+        ...matchingMethods(args.search),
         { customer: { is: { name: contains(args.search) } } },
       ];
     }

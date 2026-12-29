@@ -12,7 +12,8 @@ import {
 import { validateBody, validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { positiveMoneySchema, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { dateFilterSchema, enumFilter, positiveMoneySchema, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { PaymentMethod } from '../generated/prisma/enums.js';
 
 export const paymentsRouter = Router();
 
@@ -29,9 +30,9 @@ const listQuerySchema = paginationSchema.extend({
   customerId: z.string().trim().max(64).optional(),
   planId: z.string().trim().max(64).optional(),
   status: z.enum(['ALL', 'PENDING', 'VERIFIED', 'FAILED', 'REFUNDED']).default('ALL'),
-  method: z.string().trim().max(20).optional(),
-  from: z.string().trim().max(30).optional(),
-  to: z.string().trim().max(30).optional(),
+  method: enumFilter(PaymentMethod),
+  from: dateFilterSchema,
+  to: dateFilterSchema,
   search: z.string().trim().max(120).optional(),
   dealerId: z.string().trim().max(64).optional(),
 });

@@ -13,6 +13,17 @@ export function asyncHandler(fn: (req: Request, res: Response, next: NextFunctio
   };
 }
 
+const hasNul = (value: unknown): boolean =>
+  typeof value === 'string'
+    ? value.includes('\u0000')
+    : typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
+
+/** PostgreSQL text cannot hold a NUL character, and nobody types one by accident. */
+export function refuseNul(req: Request, _res: Response, next: NextFunction): void {
+  if (/%00/.test(req.url) || hasNul(req.body)) return next(AppError.badRequest('The request could not be read.'));
+  next();
+}
+
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
     error: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -54,6 +65,13 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       error: 'That upload is too large. Please send a smaller image.',
       code: 'PAYLOAD_TOO_LARGE',
     });
+    return;
+  }
+
+  // A body that is not valid JSON, or an address with a broken %-code: the
+  // sender's mistake, thrown by Express before any route sees the request.
+  if (err instanceof URIError || /^(entity|encoding|charset|request)\./.test(String((err as { type?: unknown } | null)?.type ?? ''))) {
+    res.status(400).json({ error: 'The request could not be read.', code: 'BAD_REQUEST' });
     return;
   }
 
