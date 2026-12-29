@@ -76,6 +76,15 @@ describe('forgot password', () => {
     expect(audit.map((a) => a.action).sort()).toEqual(['PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET_SELF']);
   });
 
+  it('signs out every open session when the password is reset with a code', async () => {
+    const session = (await login(OWNER_EMAIL, SEED_PASSWORD).expect(200)).body.token as string;
+    const me = () => anonymous().get('/api/auth/me').set('Authorization', `Bearer ${session}`);
+    await me().expect(200);
+    await forgot(OWNER_EMAIL).expect(200);
+    await reset(OWNER_EMAIL, codeFrom(gateway.received[0])).expect(200);
+    await me().expect(401);
+  });
+
   it('gives the same answer for an unknown email and sends nothing', async () => {
     const known = await forgot(OWNER_EMAIL).expect(200);
     const unknown = await forgot('nobody@example.com').expect(200);

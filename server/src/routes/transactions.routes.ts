@@ -6,16 +6,17 @@ import { Customer } from '../types/index.js';
 import { getAuthUser, resolveDealerScope } from '../middleware/auth.js';
 import { validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { dateFilterSchema, enumFilter, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { TransactionStatus, TransactionType } from '../generated/prisma/enums.js';
 
 export const transactionsRouter = Router();
 
 const listQuerySchema = paginationSchema.extend({
-  type: z.string().trim().max(30).optional(),
-  status: z.string().trim().max(20).optional(),
+  type: enumFilter(TransactionType),
+  status: enumFilter(TransactionStatus),
   customerId: z.string().trim().max(64).optional(),
-  from: z.string().trim().max(30).optional(),
-  to: z.string().trim().max(30).optional(),
+  from: dateFilterSchema,
+  to: dateFilterSchema,
   dealerId: z.string().trim().max(64).optional(),
 });
 

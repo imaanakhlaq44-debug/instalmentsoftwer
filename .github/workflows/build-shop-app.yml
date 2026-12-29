@@ -18,10 +18,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       # One key for both outputs: the shop key (SHA1 B6:66:55:…:B1:EE,
       # SHA-256 30:6E:17:…:D9:59). Play expects it for the bundle, and the shop
       # APKs already installed from the website are signed with it, so the

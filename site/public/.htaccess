@@ -59,4 +59,9 @@ AddType font/woff2 .woff2
 # Don't let a browser second-guess a file's type.
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
+  # Browsers that have been here once never try plain http again.
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # No other site may show these pages inside its own.
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>

@@ -261,9 +261,10 @@ dashboardRouter.get(
   })
 );
 
-/** Actionable list for the dashboard: who to chase today. */
+/** Actionable list for the dashboard: who to chase today. Shop team only: it names every late customer. */
 dashboardRouter.get(
   '/attention',
+  requireShopTeam,
   asyncHandler(async (req, res) => {
     const scope = resolveDealerScope(req);
 

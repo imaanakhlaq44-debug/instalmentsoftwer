@@ -88,7 +88,7 @@ export class MockDeviceManagementService implements IDeviceManagementService {
   // -------------------------------------------------------------------------
 
   async registerDevice(deviceData: Omit<Device, 'id' | 'createdAt' | 'updatedAt'>): Promise<Device> {
-    if (await repo.devices.findByImei(deviceData.imei)) {
+    if (await repo.devices.findByImei(deviceData.imei, deviceData.dealerId)) {
       throw AppError.conflict(`A device with IMEI ${maskImei(deviceData.imei)} is already registered.`);
     }
 

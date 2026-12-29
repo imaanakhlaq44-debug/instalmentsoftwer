@@ -5,7 +5,8 @@ import { repo, dealerScope } from '../db/repositories/index.js';
 import { requireDealerAdmin, getAuthUser, resolveDealerScope, assertDealerAccess } from '../middleware/auth.js';
 import { validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { dateFilterSchema, enumFilter, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { DeviceAction } from '../generated/prisma/enums.js';
 
 export const auditRouter = Router();
 
@@ -16,8 +17,8 @@ const listQuerySchema = paginationSchema.extend({
   targetType: z.string().trim().max(40).optional(),
   action: z.string().trim().max(60).optional(),
   userId: z.string().trim().max(64).optional(),
-  from: z.string().trim().max(30).optional(),
-  to: z.string().trim().max(30).optional(),
+  from: dateFilterSchema,
+  to: dateFilterSchema,
   search: z.string().trim().max(120).optional(),
   dealerId: z.string().trim().max(64).optional(),
 });
@@ -59,7 +60,7 @@ auditRouter.get(
 
 const deviceActionsQuerySchema = paginationSchema.extend({
   deviceId: z.string().trim().max(64).optional(),
-  action: z.string().trim().max(30).optional(),
+  action: enumFilter(DeviceAction),
   dealerId: z.string().trim().max(64).optional(),
 });
 

@@ -72,6 +72,19 @@ export const isoDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format.')
   .refine((v) => !Number.isNaN(new Date(v).getTime()), 'Date is not a real calendar date.');
 
+/** Optional date in a list filter. Empty means no filter, as an untouched form field sends it. */
+export const dateFilterSchema = z.union([z.literal(''), isoDateSchema]).optional();
+
+/** Optional list filter on a database enum: one of its values, 'ALL', or empty for no filter. */
+export function enumFilter(values: Record<string, string>, ...extra: string[]) {
+  const allowed = new Set(['', 'ALL', ...Object.values(values), ...extra]);
+  return z
+    .string()
+    .trim()
+    .refine((v) => allowed.has(v), 'Unknown filter value.')
+    .optional();
+}
+
 export const idSchema = z.string().trim().min(1).max(64);
 
 export const paginationSchema = z.object({

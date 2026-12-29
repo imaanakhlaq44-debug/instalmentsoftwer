@@ -169,11 +169,13 @@ export function sanitizeDevice<
  * Returns a customer object safe to send to `role`. Customers viewing their own
  * record keep their full details; everyone below dealer-admin gets masked PII.
  */
-export function sanitizeCustomer<T extends { id?: string; cnic?: string; address?: string; phone?: string; emergencyContactPhone?: string }>(
-  customer: T,
+export function sanitizeCustomer<T extends { id?: string; cnic?: string; address?: string; phone?: string; emergencyContactPhone?: string; notes?: string }>(
+  record: T,
   role: UserRole,
   viewerCustomerId?: string
 ): T {
+  // The shop writes notes for itself, never for the person they are about.
+  const customer = role === 'CUSTOMER' ? { ...record, notes: undefined } : record;
   const isSelf = role === 'CUSTOMER' && viewerCustomerId !== undefined && customer.id === viewerCustomerId;
   if (isSelf || CNIC_FULL_ACCESS.includes(role)) {
     return { ...customer, cnic: customer.cnic ? maskCnicForNonAdmin(customer.cnic, role) : customer.cnic };

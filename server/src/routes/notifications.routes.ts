@@ -18,13 +18,14 @@ import {
 import { validateBody, validateQuery, getQuery } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { enumFilter, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { NotificationStatus, NotificationType } from '../generated/prisma/enums.js';
 
 export const notificationsRouter = Router();
 
 const listQuerySchema = paginationSchema.extend({
-  type: z.string().trim().max(30).optional(),
-  status: z.string().trim().max(20).optional(),
+  type: enumFilter(NotificationType),
+  status: enumFilter(NotificationStatus),
   customerId: z.string().trim().max(64).optional(),
   dealerId: z.string().trim().max(64).optional(),
 });

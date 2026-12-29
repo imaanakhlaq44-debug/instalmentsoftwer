@@ -61,7 +61,7 @@ const OPEN_PLAN = (status?: string) => !!status && status !== 'COMPLETED' && sta
  */
 export class RegistrationClosureService {
   static async imeiStatus(imei: string, actor: ClosureActor): Promise<ImeiStatus> {
-    const device = await repo.devices.findByImei(imei);
+    const device = await repo.devices.findByImei(imei, actor.dealerId);
     if (!device) return { registered: false };
 
     const isPlatform = actor.userRole === 'SUPER_ADMIN';

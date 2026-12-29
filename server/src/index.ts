@@ -9,7 +9,8 @@ import { connectDatabase, disconnectDatabase } from './db/prisma.js';
 import { repo } from './db/repositories/index.js';
 import { seedPostgres } from './db/seedPostgres.js';
 import { requireAuth } from './middleware/auth.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { errorHandler, notFoundHandler, refuseNul } from './middleware/errorHandler.js';
+import { AppError } from './utils/AppError.js';
 import { startScheduler } from './services/Scheduler.js';
 
 import { authRouter } from './routes/auth.routes.js';
@@ -89,7 +90,7 @@ app.use(
       if (!origin) return callback(null, true);
       if (config.corsOrigins.includes(origin)) return callback(null, true);
       console.warn(`[security] Blocked CORS request from disallowed origin: ${origin}`);
-      return callback(new Error('This origin is not allowed to access the Almas SDM API.'));
+      return callback(AppError.forbidden('This origin is not allowed to access the Almas SDM API.'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -100,6 +101,7 @@ app.use(
 
 app.use(express.json({ limit: config.bodyLimit }));
 app.use(express.urlencoded({ extended: false, limit: config.bodyLimit }));
+app.use(refuseNul);
 
 // ---------------------------------------------------------------------------
 // Rate limiting

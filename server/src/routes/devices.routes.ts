@@ -26,13 +26,14 @@ import { validateBody, validateQuery, getQuery } from '../middleware/validate.js
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { sanitizeDevice, sanitizeCustomer, maskImei } from '../utils/mask.js';
-import { paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { enumFilter, paginationSchema, pageEnvelope } from '../utils/validators.js';
+import { DeviceStatus } from '../generated/prisma/enums.js';
 
 export const devicesRouter = Router();
 
 const listQuerySchema = paginationSchema.extend({
   search: z.string().trim().max(120).optional(),
-  status: z.string().trim().max(30).optional(),
+  status: enumFilter(DeviceStatus, 'SETUP_PENDING'),
   brand: z.string().trim().max(40).optional(),
   customerId: z.string().trim().max(64).optional(),
   dealerId: z.string().trim().max(64).optional(),
@@ -381,7 +382,7 @@ devicesRouter.post(
 
     const body = req.body as z.infer<typeof correctImeiSchema>;
 
-    const clash = await repo.devices.findByImei(body.imei);
+    const clash = await repo.devices.findByImei(body.imei, device.dealerId);
     if (clash && clash.id !== device.id) {
       throw AppError.conflict('Another device is already registered with this IMEI.');
     }

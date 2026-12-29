@@ -511,7 +511,8 @@ model Device {
   brand            String          @db.VarChar(40)
   model            String          @db.VarChar(60)
   // Unique among live registrations only (see @@unique below): a phone taken
-  // back and sold again keeps its old, closed record for the history.
+  // back and sold again keeps its old, closed record for the history. A sale
+  // without a lock holds the IMEI in its own shop only.
   imei             String          @db.VarChar(20)
   serialNumber     String          @map("serial_number") @db.VarChar(64)
   /// When the shop closed this registration so the same IMEI could be
@@ -637,8 +638,10 @@ model Device {
   @@index([dealerId, brand])
   // Every DPC request looks the device up by this hash before anything else.
   @@index([authTokenHash])
-  // One live registration per IMEI; closed ones stay as history.
-  @@unique([imei], map: "devices_imei_active_key", where: raw("retired_at IS NULL"))
+  // One live registration with a lock per IMEI, and one live registration of
+  // any kind per shop; closed ones stay as history.
+  @@unique([imei], map: "devices_imei_active_key", where: raw("((retired_at IS NULL) AND (no_lock = false))"))
+  @@unique([dealerId, imei], map: "devices_dealer_imei_active_key", where: raw("(retired_at IS NULL)"))
   @@index([imei])
   @@map("devices")
 }

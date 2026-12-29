@@ -4,6 +4,7 @@ import { app } from '../src/index.js';
 import { repo } from '../src/db/repositories/index.js';
 import { resetAndSeedPostgres } from '../src/db/seedPostgres.js';
 import { AuthService } from '../src/services/AuthService.js';
+import { LoginGuard } from '../src/services/LoginGuard.js';
 import { User } from '../src/types/index.js';
 
 export { app, repo };
@@ -35,6 +36,7 @@ const seededUsers = new Map<string, User>();
  */
 export async function reseed(): Promise<void> {
   await resetAndSeedPostgres();
+  LoginGuard.reset();
 
   seededUsers.clear();
   for (const user of await repo.users.findMany()) {
