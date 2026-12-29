@@ -9,6 +9,11 @@
 # the bare domain does not stay on plaintext.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # RentWise (rent calculators) used to live here. It is gone, not moved: 410
+  # makes search engines drop the pages sooner than a 404. Turn this into a 301
+  # to the new address if RentWise gets its own domain. /tools/ and
+  # /calculator/ are its older addresses.
+  RewriteRule ^(rentwise|tools|calculator)(/|$) - [G]
   # One address per page: www.almassdm.pro served a second copy of the whole
   # site, which search engines treat as duplicate content and split rankings
   # between. Send it to the bare domain, which the canonical tags name.
@@ -47,6 +52,7 @@
 # A real 404 (not a redirect to the home page, which search engines count as a
 # "soft 404") with links back into the site. The page itself is noindex.
 ErrorDocument 404 /404.html
+ErrorDocument 410 /404.html
 
 # --- Housekeeping ------------------------------------------------------------
 Options -Indexes

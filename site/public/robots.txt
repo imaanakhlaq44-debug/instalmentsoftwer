@@ -77,4 +77,3 @@ User-agent: MistralAI-User
 Allow: /
 
 Sitemap: https://almassdm.pro/sitemap.xml
-Sitemap: https://almassdm.pro/rentwise/sitemap.xml
