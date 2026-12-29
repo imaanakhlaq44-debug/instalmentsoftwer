@@ -186,7 +186,7 @@ function localizeMarkup(html, lang, file, pages) {
     .replace(/<(\w+)\b([^>]*?)\sdata-ur="([^"]*)"([^>]*)>[\s\S]*?<\/\1>/g, '<$1$2$4>$3</$1>')
     .replace(/aria-label="[^"]*" data-ur-label="([^"]*)"/g, 'aria-label="$1"')
     // Keep an Urdu reader on Urdu pages. Only this site's own pages move:
-    // /rentwise/ and files such as images exist once.
+    // files such as images exist once.
     .replace(/(<a\b[^>]*\shref=")\/([^"/#?]*)((?:[#?][^"]*)?")/g, (all, pre, target, post) =>
       target === '' || pages.includes(target) ? `${pre}/ur/${target}${post}` : all
     );
@@ -594,12 +594,6 @@ async function build() {
 
   if (existsSync(path.join(ROOT, 'public'))) {
     await cp(path.join(ROOT, 'public'), OUT, { recursive: true });
-  }
-
-  const toolsOut = path.join(ROOT, '..', 'tools', 'out');
-  if (existsSync(toolsOut)) {
-    await cp(toolsOut, path.join(OUT, 'rentwise'), { recursive: true });
-    process.stdout.write('  rentwise/ (from tools/out)\n');
   }
 }
 
